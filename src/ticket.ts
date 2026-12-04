@@ -286,7 +286,8 @@ async function workTicket(run: Run, t: Ticket) {
     const of = (v: string) => Object.entries(b.scenarios).filter(([, x]) => x.verdict === v).map(([id]) => id);
     st.before = { build_ok: b.build_ok, failed: of("fail"), passed: of("pass"), invalid: of("invalid") };
     save();
-    log(`  Before the change: ${st.before.failed.length} of ${fresh.length} fail, as a check for something not yet built should${st.before.passed.length ? `; ${st.before.passed.length} already pass` : ""}`);
+    const f = st.before.failed.length;
+    log(`  Before the change: ${f} of ${fresh.length} fail${f === fresh.length ? ", as checks for something not yet built should" : ""}${st.before.passed.length ? `; ${st.before.passed.length} already pass` : ""}`);
   }
   if (delta.kind === "bug" && st.before && st.before.failed.length === 0) {
     log(`  Not reproduced: the check(s) written for this report pass on version ${version}. Nothing was changed.`);
