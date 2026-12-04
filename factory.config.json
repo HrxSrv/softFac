@@ -1,17 +1,29 @@
 {
   "models": {
     "default": "claude-opus-5-5",
-    "gap": null,
-    "spec": null,
-    "scenario": null,
-    "builder": null,
-    "tester": null,
-    "saboteur": null
+    "step1_find_gaps": null,
+    "step1_write_requirements": null,
+    "step2_write_scenarios": null,
+    "step3_build_and_fix": null,
+    "step3_test_in_browser": null,
+    "extra_plant_bugs": null
   },
+  "heldBackPerRequirement": 0,
   "maxRounds": 3,
   "testers": 4,
   "minScenariosPerRequirement": 4,
   "maxQuestions": 5,
-  "ports": { "test": 4301, "builder": 4311, "baseline": 4321, "baselineBuilder": 4331, "plant": 4341 },
-  "timeoutMinutes": { "writer": 10, "builder": 60, "tester": 10 }
+  "maxTicketQuestions": 3,
+  "ports": {
+    "test": 4301,
+    "builder": 4311,
+    "baseline": 4321,
+    "baselineBuilder": 4331,
+    "plant": 4341
+  },
+  "timeoutMinutes": {
+    "default": 10,
+    "step3_build_and_fix": 60,
+    "step3_test_in_browser": 10
+  }
 }

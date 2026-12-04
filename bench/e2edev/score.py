@@ -148,8 +148,8 @@ def results_markdown(label, scores, manifest, published, projects, only=False):
     cost = {}
     if manifest:
         for s in ("factory", "solo"):
-            vals = [p[s]["cost_usd_list_price"] for p in manifest["projects"] if p.get(s, {}).get("done")]
-            cost[s] = sum(vals) / len(vals) if vals else None
+            vals = [p[s].get("cost_usd_list_price") for p in manifest["projects"] if p.get(s, {}).get("done")]
+            cost[s] = sum(vals) / len(vals) if vals and None not in vals else None
     L = []
     L.append(f"# E2EDev results: {label}\n")
     picked = "chosen by hand with --only" if only else "picked at random before any run (bench/e2edev/projects.json)"

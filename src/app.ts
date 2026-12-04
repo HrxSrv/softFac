@@ -22,7 +22,8 @@ export function sh(cmd: string, args: string[], cwd: string, opts: { timeoutMs?:
 /** Stop whatever is still listening on a port (a dev server an agent left running, or an earlier run). */
 export function freePort(port: number) {
   try {
-    const pids = execFileSync("lsof", ["-ti", `tcp:${port}`], { encoding: "utf8" }).trim().split("\n").filter(Boolean);
+    // Only what is listening on the port. Without -sTCP:LISTEN this would also match a browser that has the app open.
+    const pids = execFileSync("lsof", ["-ti", `tcp:${port}`, "-sTCP:LISTEN"], { encoding: "utf8" }).trim().split("\n").filter(Boolean);
     for (const pid of pids) {
       try {
         process.kill(Number(pid), "SIGKILL");

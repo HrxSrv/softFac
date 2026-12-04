@@ -1,7 +1,8 @@
 // Writes runs/<id>/report.md from the files the run left behind. Every number here is counted by this script.
+import fs from "node:fs";
 import path from "node:path";
 import { ledger } from "./agent.ts";
-import { cfg, exists, loadState, log, readJson, readYaml, saveState, write } from "./util.ts";
+import { cfg, exists, loadState, log, readJson, readYaml, roleKey, saveState, write } from "./util.ts";
 import type { Run } from "./util.ts";
 import { loadScenarios } from "./step2.ts";
 import type { Summary } from "./tester.ts";
@@ -56,7 +57,7 @@ export function report(run: Run) {
   const scripted = sc.all.flatMap((s) => s.expect).filter((e) => e.type !== "judged").length;
   const total = sc.all.flatMap((s) => s.expect).length;
   p(`- ${sc.all.length} scenarios written before any code: ${kinds("happy")} happy, ${kinds("edge")} edge, ${kinds("negative")} negative`);
-  p(`- ${sc.hiddenIds.length} held back from the builder, one per requirement, picked by a script (seed ${split.seed})`);
+  if (sc.hiddenIds.length) p(`- ${sc.hiddenIds.length} held back from the builder, one per requirement, picked by a script (seed ${split.seed})`);
   p(`- ${total} expectations: ${scripted} decided by a script from the recorded page, ${total - scripted} judged by the tester with quoted proof`);
   p();
 
@@ -71,11 +72,13 @@ export function report(run: Run) {
   p();
   const revealed: string[] = Object.values(state.revealed ?? {}).flat() as string[];
   const hiddenFailedFirst = rounds[0]?.hidden_failed ?? [];
-  p(`- Held-back scenarios that failed on the first build: ${hiddenFailedFirst.length} of ${sc.hiddenIds.length}${hiddenFailedFirst.length ? ` (${hiddenFailedFirst.join(", ")})` : ""}`);
-  p(`- Held-back scenarios later shown to the builder so it could fix them: ${revealed.length}`);
+  if (sc.hiddenIds.length) {
+    p(`- Held-back scenarios that failed on the first build: ${hiddenFailedFirst.length} of ${sc.hiddenIds.length}${hiddenFailedFirst.length ? ` (${hiddenFailedFirst.join(", ")})` : ""}`);
+    p(`- Held-back scenarios later shown to the builder so it could fix them: ${revealed.length}`);
+  }
   const audits: any[] = state.audit ?? [];
   const reached = audits.flatMap((a) => a.reached_outside ?? []);
-  p(`- Access check on the builder: ${reached.length === 0 ? "it never reached for the held-back scenarios or the test results" : `${reached.length} command(s) reached outside its folder (see run.json)`}; ${audits.reduce((n, a) => n + (a.refused_actions ?? 0), 0)} action(s) refused`);
+  p(`- Access check on the builder: ${reached.length === 0 ? "it never reached outside its own folder for test results or other files it was not given" : `${reached.length} command(s) reached outside its folder (see run.json)`}; ${audits.reduce((n, a) => n + (a.refused_actions ?? 0), 0)} action(s) refused`);
   p();
   if (best) {
     const left = Object.entries(best.scenarios).filter(([, x]) => x.verdict !== "pass");
@@ -84,6 +87,26 @@ export function report(run: Run) {
       for (const [id, x] of left) p(`- ${x.verdict === "fail" ? "Fails" : "Could not be judged"}: ${id} ${x.title} (requirement ${x.requirement})`);
       p();
     }
+  }
+
+  const tdir = path.join(run.dir, "tickets");
+  const tickets = exists(tdir) ? fs.readdirSync(tdir).filter((d) => exists(path.join(tdir, d, "ticket.yaml"))).sort().map((d) => readYaml(path.join(tdir, d, "ticket.yaml"))) : [];
+  if (tickets.length) {
+    p("## Tickets");
+    p(`Change requests and bug reports on the built product. The product is now on version ${state.version ?? 1}. A ticket ships only if its own checks pass and nothing that passed before fails.`);
+    p();
+    p("| Ticket | Request | Outcome | New checks | Earlier checks re-run |");
+    p("|---|---|---|---|---|");
+    for (const t of tickets) {
+      const o = t.outcome ?? {};
+      const outcome = t.status === "shipped" ? `shipped as version ${o.version}` : t.status === "failed" ? `not shipped: ${o.reason}` : t.status === "not_reproduced" ? "not reproduced; nothing changed" : t.status === "rejected" ? `nothing to build: ${o.reason}` : t.status;
+      const newc = o.new_checks !== undefined ? `${o.new_passing} of ${o.new_checks} pass (${o.failed_before_the_change} failed before the change)` : "";
+      const old = o.earlier_checks_rerun !== undefined ? `${o.earlier_still_passing} of ${o.earlier_checks_rerun} still pass` : "";
+      p(`| ${t.id} | ${String(t.text).replace(/\s+/g, " ").replaceAll("|", "\\|").slice(0, 110)} | ${String(outcome).replaceAll("|", "\\|")} | ${newc} | ${old} |`);
+    }
+    p();
+    p("Each ticket has its own evidence page: `tickets/<id>/evidence.html`.");
+    p();
   }
 
   const bf = path.join(run.baseline, "summary.json");
@@ -119,23 +142,31 @@ export function report(run: Run) {
   }
 
   p("## Cost and time");
-  const by: Record<string, { n: number; usd: number; min: number }> = {};
+  const by: Record<string, { n: number; usd: number; min: number; unknown: number }> = {};
   for (const e of state.spend) {
-    const k = (by[e.role] ??= { n: 0, usd: 0, min: 0 });
+    const k = (by[e.role] ??= { n: 0, usd: 0, min: 0, unknown: 0 });
     k.n++;
     k.usd += e.costUsd;
     k.min += e.durationMs / 60000;
+    if (e.costKnown === false) k.unknown++; // this agent tool does not report cost
   }
+  const money = (k: { n: number; usd: number; unknown: number }) => (k.unknown === k.n ? "not reported" : `$${k.usd.toFixed(2)}${k.unknown ? ` + ${k.unknown} not reported` : ""}`);
   p("| Agent | Sessions | Agent-minutes | Cost at list price |");
   p("|---|---|---|---|");
-  for (const [role, k] of Object.entries(by)) p(`| ${role} | ${k.n} | ${k.min.toFixed(1)} | $${k.usd.toFixed(2)} |`);
+  for (const [role, k] of Object.entries(by)) p(`| ${roleKey(role)} | ${k.n} | ${k.min.toFixed(1)} | ${money(k)} |`);
   const all = Object.values(by);
-  p(`| **Total** | ${all.reduce((n, k) => n + k.n, 0)} | ${all.reduce((n, k) => n + k.min, 0).toFixed(1)} | $${all.reduce((n, k) => n + k.usd, 0).toFixed(2)} |`);
+  const sum = { n: all.reduce((n, k) => n + k.n, 0), usd: all.reduce((n, k) => n + k.usd, 0), unknown: all.reduce((n, k) => n + k.unknown, 0) };
+  p(`| **Total** | ${sum.n} | ${all.reduce((n, k) => n + k.min, 0).toFixed(1)} | ${money(sum)} |`);
   p();
-  p(`Model: ${cfg.models.default}. Agent-minutes add up sessions that ran in parallel, so they exceed the time on the clock.`);
+  const roles = Object.keys(cfg.models).filter((r) => r !== "default");
+  const byModel: Record<string, string[]> = {};
+  for (const r of roles) (byModel[cfg.models[r] ?? cfg.models.default] ??= []).push(r);
+  const models = Object.entries(byModel).map(([m, rs]) => (Object.keys(byModel).length === 1 ? m : `${m} (${rs.join(", ")})`)).join("; ");
+  p(`Model: ${models}, as configured when this report was written. Agent-minutes add up sessions that ran in parallel, so they exceed the time on the clock.`);
   p();
   p("## Where things are");
-  p("- `final/`: the shipped app. `spec/`: the idea, the answers and the requirements. `scenarios/`: every scenario, with the held-back ones under `hidden/`.");
+  p("- `evidence.html`: one page with every check, its verdict and the recorded page. Open it in a browser.");
+  p("- `final/`: the app in use now; `versions/`: every shipped version. `spec/`: the idea, the answers and the requirements. `scenarios/`: every scenario.");
   p("- `rounds/<n>/results/<scenario>/attempt-<k>/`: the recorded page, a screenshot, the console and the verdict for every check.");
   p("- `transcripts/`: everything every agent did.");
   write(run.report, o.join("\n") + "\n");

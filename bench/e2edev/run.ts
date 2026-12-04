@@ -34,7 +34,7 @@ if (!opt("e2edev") || !exists(path.join(e2edev, "E2EDev_data"))) {
   process.exit(1);
 }
 const model = opt("model", "claude-haiku-4-5")!;
-const label = opt("label", model.replace(/^claude-/, ""))!;
+const label = opt("label", model.replace(/^claude-/, "").replace(/[^A-Za-z0-9.-]+/g, "-"))!;
 const systems = opt("systems", "factory,solo")!.split(",").map((s) => s.trim());
 const picked = readJson(opt("projects", path.join(HERE, "projects.json"))!);
 const projects: string[] = opt("only") ? opt("only")!.split(",").map((s) => s.trim()) : picked.projects;
@@ -81,7 +81,9 @@ function exportApp(src: string, dst: string) {
   return html.length === 1 ? null : `expected one .html file in the top folder, found ${html.length}`;
 }
 
-const spend = (from: number) => ledger.slice(from).reduce((n, e) => n + e.costUsd, 0);
+// Cost since a point in the ledger, or null when one of the agent tools used does not report cost.
+const spend = (from: number) => (ledger.slice(from).every((e) => e.costKnown) ? ledger.slice(from).reduce((n, e) => n + e.costUsd, 0) : null);
+const usd = (x: number | null) => (x === null ? null : +x.toFixed(3));
 
 async function one(project: string) {
   const src = path.join(e2edev, "E2EDev_data", project);
@@ -116,12 +118,12 @@ async function one(project: string) {
         own_tests: { passed: best.passed, total: best.total, invalid: best.invalid, rounds_run: summaries.length, shipped_round: best.round },
         scenarios: { total: sc.all.length, hidden: sc.hiddenIds.length },
         builder_reached_outside: (st.audit ?? []).flatMap((a: any) => a.reached_outside ?? []),
-        cost_usd_list_price: +spend(mark).toFixed(3),
+        cost_usd_list_price: usd(spend(mark)),
         minutes: +((Date.now() - started) / 60000).toFixed(1),
       };
       report(run);
     } catch (e: any) {
-      m.factory = { done: false, error: String(e.message ?? e).slice(0, 500), cost_usd_list_price: +spend(mark).toFixed(3) };
+      m.factory = { done: false, error: String(e.message ?? e).slice(0, 500), cost_usd_list_price: usd(spend(mark)) };
       flushSpend(run);
     }
     writeJson(manifestFile, m);
@@ -139,11 +141,11 @@ async function one(project: string) {
         export_problem: problem,
         builder_ok: res.ok,
         builder_reached_outside: audit.reached_outside,
-        cost_usd_list_price: +spend(mark).toFixed(3),
+        cost_usd_list_price: usd(spend(mark)),
         minutes: +((Date.now() - started) / 60000).toFixed(1),
       };
     } catch (e: any) {
-      m.solo = { done: false, error: String(e.message ?? e).slice(0, 500), cost_usd_list_price: +spend(mark).toFixed(3) };
+      m.solo = { done: false, error: String(e.message ?? e).slice(0, 500), cost_usd_list_price: usd(spend(mark)) };
     }
     flushSpend(run);
     writeJson(manifestFile, m);

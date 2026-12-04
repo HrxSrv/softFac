@@ -5,7 +5,7 @@ What you have, all in `spec/`:
 - `spec/answers.yaml`: the owner's answers, in their exact words.
 - `spec/requirements.yaml`: the requirements the owner confirmed. This is what the product must do.
 - `spec/scenarios/`: checks written from those requirements.
-- `spec/failures/round-{{prev_round}}/`: for each failing scenario, the saved page text, a screenshot and the browser console.
+- `spec/failures/{{fail_dir}}/`: for each failing scenario, the saved page text, a screenshot and the browser console.
 
 The failures:
 
@@ -15,7 +15,7 @@ The failures:
 
 For each failure:
 1. Read the code that handles it, then reproduce the failure yourself in the browser (`npm run dev -- --port {{port}} --strictPort` in the background, then `pw`).
-2. Fix the cause in the product's logic. Do not add code that recognises a scenario's particular inputs. The tester also runs scenarios you have not been shown.
+2. Fix the cause in the product's logic. Do not add code that recognises a scenario's particular inputs.{{unseen_note}}
 3. Check that the behaviour around it still works. Everything that passes today must still pass.
 
 {{pw_help}}

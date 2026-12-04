@@ -19,7 +19,18 @@ export const setStack = (s: Stack) => (stack = s);
 export const getStack = () => stack;
 export const templateDir = () => path.join(ROOT, stack === "static" ? "template-static" : "template");
 
-export const modelFor = (role: string): string => cfg.models[role] ?? cfg.models.default;
+// Each agent role is named in the config by the step it works in. The short names on the left are used in the code;
+// they are also accepted in the config and in SOFTFAC_MODELS.
+export const ROLE_KEYS: Record<string, string> = {
+  gap: "step1_find_gaps", // the four reviewers that find what the idea leaves undecided
+  spec: "step1_write_requirements", // drafts the requirements and the questions for the owner
+  scenario: "step2_write_scenarios", // writes the checks before any code exists
+  builder: "step3_build_and_fix", // builds the app and fixes failures; also the solo builder in `baseline`
+  tester: "step3_test_in_browser", // runs one scenario in a browser and judges it
+  saboteur: "extra_plant_bugs", // plants bugs for `plant`, the tester check
+};
+export const roleKey = (role: string) => ROLE_KEYS[role] ?? role;
+export const modelFor = (role: string): string => cfg.models[roleKey(role)] ?? cfg.models[role] ?? cfg.models.default;
 export const exists = (p: string) => fs.existsSync(p);
 export const read = (p: string) => fs.readFileSync(p, "utf8");
 export function write(p: string, s: string) {
@@ -88,7 +99,9 @@ export function runPaths(id: string) {
     workspace: j("workspace"),
     rounds: j("rounds"),
     transcripts: j("transcripts"),
-    final: j("final"),
+    final: j("final"), // the version in use now
+    versions: j("versions"), // every shipped version: v1 is the first build, each shipped ticket adds one
+    tickets: j("tickets"), // change requests and bug reports on the built product
     baseline: j("baseline"),
     plant: j("plant"),
     report: j("report.md"),
