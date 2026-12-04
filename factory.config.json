@@ -1,0 +1,17 @@
+{
+  "models": {
+    "default": "claude-opus-5-5",
+    "gap": null,
+    "spec": null,
+    "scenario": null,
+    "builder": null,
+    "tester": null,
+    "saboteur": null
+  },
+  "maxRounds": 3,
+  "testers": 4,
+  "minScenariosPerRequirement": 4,
+  "maxQuestions": 5,
+  "ports": { "test": 4301, "builder": 4311, "baseline": 4321, "baselineBuilder": 4331, "plant": 4341 },
+  "timeoutMinutes": { "writer": 10, "builder": 60, "tester": 10 }
+}

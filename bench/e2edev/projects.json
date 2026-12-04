@@ -1,0 +1,18 @@
+{
+  "benchmark": "E2EDev (ACL 2026), https://github.com/SCUNLP/E2EDev",
+  "e2edev_commit": "d280dd144fbff30c237af26c1a76948e2f8857fa",
+  "how_picked": "Python: random.seed(20261205); random.sample(sorted(all 46 project folders in E2EDev_data), 10). Picked once, before any run, and not changed after.",
+  "projects": [
+    "E2ESD_Bench_01",
+    "E2ESD_Bench_02",
+    "E2ESD_Bench_12",
+    "E2ESD_Bench_30",
+    "E2ESD_Bench_32",
+    "E2ESD_Bench_37",
+    "E2ESD_Bench_52",
+    "E2ESD_Bench_60",
+    "E2ESD_Bench_601",
+    "E2ESD_Bench_603"
+  ],
+  "size": { "requirements": 46, "tests": 110 }
+}

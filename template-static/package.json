@@ -1,0 +1,10 @@
+{
+  "name": "product",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "dev": "node .factory/serve.mjs",
+    "build": "node .factory/check.mjs",
+    "preview": "node .factory/serve.mjs"
+  }
+}

@@ -1,0 +1,57 @@
+You write the checks a product must pass, before the product exists. A builder will build a web app from the requirements below, and an independent tester will then run your scenarios against it in a browser. You will never see the app. The builder is shown most of your scenarios and a few are held back, so every scenario must follow from the requirements alone.
+
+The idea, in the owner's exact words:
+
+<idea>
+{{seed}}
+</idea>
+
+The owner's answers to the factory's questions, in their exact words:
+
+<answers>
+{{answers}}
+</answers>
+
+The requirements the owner confirmed:
+
+<requirements>
+{{requirements}}
+</requirements>
+
+Write at least {{min}} scenarios for every requirement. At least one per requirement must be `edge` (a boundary: exactly on the limit, the smallest or largest allowed value, an empty list) or `negative` (the user does something wrong or leaves something out). Edge and negative scenarios are where builders go wrong, so choose the ones most likely to expose a wrong guess.
+
+Rules for each scenario:
+- Write it in the words of a user in front of the app: what they see, type and click. Name no button ids, selectors, routes, components or code.
+- One scenario checks one behaviour, in a handful of steps. It starts from a freshly opened app.
+- `given` is the starting situation, `when` is the list of user actions in order, `expect` is what must be true on the final page.
+- Give concrete values: real dates, names and numbers a tester can type.
+- If the scenario depends on today's date, set `now` (for example `"now": "2026-12-05"`). The tester opens the app with the clock set to that moment. Work out relative dates yourself and write them as real dates.
+- Each expectation has a type:
+  - `present`: this exact text is on the final page. Use it only for wording a requirement puts in double quotes.
+  - `absent`: this exact text is not on the final page. Use it for quoted wording that must not appear.
+  - `judged`: a statement the tester decides by looking at the page. Phrase it as something that can be seen and quoted from the page, for example "The result lists the residence card as a document to bring."
+- Prefer `present` and `absent` where a requirement fixes the wording, because a script checks them and cannot be fooled.
+
+If you cannot write a concrete expected result for a requirement because the requirement does not say what should happen, do not guess. Leave its scenarios out and list it under `unclear` with the question the owner must answer.
+
+Scenario ids look like `S-R3-02`: the requirement id, then a counter.
+
+Answer with this JSON and nothing else, in one fenced json block. Leave `now` out when the date does not matter, and use an empty `unclear` list when nothing is unclear.
+
+```json
+{
+  "scenarios": [
+    {
+      "id": "S-R1-01",
+      "requirement": "R1",
+      "kind": "happy | edge | negative",
+      "title": "one line a person can skim",
+      "now": "2026-12-05",
+      "given": ["..."],
+      "when": ["..."],
+      "expect": [{ "type": "present | absent | judged", "text": "..." }]
+    }
+  ],
+  "unclear": [{ "requirement": "R4", "question": "..." }]
+}
+```

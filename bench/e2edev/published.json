@@ -1,0 +1,16 @@
+{
+  "source": "Liu et al., E2EDev: Benchmarking Large Language Models in End-to-End Software Development Task, ACL 2026. arXiv:2510.14509v4, Table 3 and Appendix C.1 (OpenHands).",
+  "setting": "All 46 projects. Effectiveness is the mean of three runs per project. Cost is the mean API cost per project in USD.",
+  "metrics": "req_acc = share of requirements whose tests all pass; test_acc = share of tests that pass; balanced = 0.6 * req_acc + 0.4 * test_acc. Each is averaged over projects (Metrics/effectiveness.py in the E2EDev repo).",
+  "rows": [
+    { "backbone": "Claude Haiku 4.5", "method": "Vanilla LLM (single prompt)", "req_acc": 48.69, "test_acc": 63.08, "balanced": 54.45, "cost_usd": 0.015 },
+    { "backbone": "Claude Haiku 4.5", "method": "GPT-Engineer", "req_acc": 53.75, "test_acc": 69.41, "balanced": 60.01, "cost_usd": 0.016 },
+    { "backbone": "Claude Haiku 4.5", "method": "Self-Collaboration", "req_acc": 49.01, "test_acc": 61.50, "balanced": 54.01, "cost_usd": 0.014 },
+    { "backbone": "Claude Haiku 4.5", "method": "MapCoder", "req_acc": 49.61, "test_acc": 65.65, "balanced": 56.03, "cost_usd": 0.099 },
+    { "backbone": "Claude Haiku 4.5", "method": "ChatDev", "req_acc": 44.73, "test_acc": 58.09, "balanced": 50.07, "cost_usd": 0.174 },
+    { "backbone": "Claude Haiku 4.5", "method": "MetaGPT", "req_acc": 5.39, "test_acc": 10.66, "balanced": 7.50, "cost_usd": 0.090 },
+    { "backbone": "Claude Haiku 4.5", "method": "OpenHands (coding agent, one pass)", "req_acc": 43.45, "test_acc": 57.77, "balanced": 49.18, "cost_usd": 0.021 },
+    { "backbone": "GPT-4o", "method": "Vanilla LLM (single prompt)", "req_acc": 45.95, "test_acc": 60.88, "balanced": 51.92, "cost_usd": 0.016 },
+    { "backbone": "GPT-4o", "method": "GPT-Engineer", "req_acc": 50.83, "test_acc": 66.59, "balanced": 57.13, "cost_usd": 0.0198 }
+  ]
+}

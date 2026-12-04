@@ -1,0 +1,3 @@
+#!/bin/sh
+# Browser tool for factory agents. The factory sets PW_SESSION so each agent drives its own isolated browser.
+exec "$SOFTFAC_ROOT/node_modules/.bin/playwright-cli" -s="${PW_SESSION:-default}" "$@"

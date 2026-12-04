@@ -1,0 +1,4 @@
+# Python packages needed to run E2EDev's own tests (its requirements.txt lists only openai, tiktoken, beautifulsoup4 and psutil).
+behave==1.3.3
+selenium==4.54.0
+psutil==7.2.2

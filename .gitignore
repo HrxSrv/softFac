@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.playwright-cli/
+.DS_Store
+*.log
+runs/
+.venv*/
+bench/e2edev/out/

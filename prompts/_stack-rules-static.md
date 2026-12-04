@@ -1,0 +1,11 @@
+Rules every app from this factory follows:
+- The app is plain HTML, CSS and JavaScript in this folder: `index.html` in the top folder, with its scripts and styles beside it. No framework, no bundler, no backend. Keep data in memory or in localStorage.
+- Use an outside library or font only when the requirements name it, and then load it with a plain tag from a public CDN.
+- The app must work when `index.html` is opened straight from disk (a `file://` address) as well as from a web server. So load scripts with plain `<script src="...">` tags, not `type="module"`, and do not fetch local files.
+- Keep exactly one `.html` file in the top folder.
+- `npm run build` must finish with no errors; here it checks that the files are in place and the scripts parse.
+- Clock rule: when anything depends on today's date or the current time, take it from the URL parameter `now` if it is present (for example `?now=2026-12-05` or `?now=2026-12-05T09:30`) and from the real clock otherwise. Tests use this to pin the date.
+- Opening the app's address in a fresh browser shows the starting screen with no leftover data, unless a requirement says data is kept.
+- Where a requirement names an id, a class, a `data-testid` or exact text for an element, use exactly that. Other tools find elements by those names.
+- Text that a requirement puts in double quotes must appear on the page exactly as written.
+- Leave the `.factory` folder and `package.json` as they are.
