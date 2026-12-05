@@ -74,8 +74,11 @@ Once, at the end. Either the widget:
                 "review": { "decision": "ship", "blocking": 0, "advice": 1, "fix_kept": null },
                 "scan": { "forbidden_uses_found": 0, "items": [] } },
   "widget_html": "<!doctype html>...",
+  "art_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 200\">...</svg>",
   "preview_png_base64": "iVBORw0..." }
 ```
+
+`art_svg` is the app's illustration for its tile (see "The tile illustration" below); it can be null.
 
 or an honest failure, which the Factory panel should show as it is:
 
@@ -178,6 +181,15 @@ It makes no difference to loompa where the worker runs: a laptop today, a server
 - **Looks at home**: built on a small design kit that uses loompa's own colour tokens and radius (`template-widget/src/index.css`).
 - **Fits 320 to 480 px wide**, one column, grows downward.
 - **Not sandboxed in this setting.** `"lockdown": false` in `factory.config.json` is the hackathon setting: the widget runs same-origin so it can save data, and nothing stops its code from calling loompa's other routes as the signed-in user. With `"lockdown": true` the factory ships and tests a sandboxed widget instead (scripts and forms only, a content security policy that lets nothing load, no saved data): `manifest.embed` then carries the `sandbox` and `csp` values to serve it with.
+
+## The tile illustration
+
+As the last step of building, an illustrator agent draws a small picture that stands for the app in the library: an SVG, 320 by 200, drawn by hand in loompa's own design language rather than generated as an image. The design language is written down in `template-widget/art-style.md`: the cream surface and soft orange glow of loompa's pages, pale grey paper cards with marks in soft grey like the document in loompa's icon, a fixed palette, and exactly one gold-foil accent on a corner. It forbids text, people, gradients (other than the glow) and anything outside the palette, so every app's picture belongs to one family.
+
+- A script checks the drawing before it ships: only basic shape elements, no scripts, styles, links, images or outside references, a size limit, and the fixed canvas. A drawing that fails goes back to the agent with the reason, twice at most; if it never passes, the app ships without art.
+- The agent then sees its own drawing rendered and may correct it once.
+- Show it as an image (`<img src="/api/apps/<id>/art">`), never inline in the page: it is generated content.
+- `bin/factory art <run>` draws it again.
 
 ## What the PRD should contain
 

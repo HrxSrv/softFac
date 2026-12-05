@@ -115,6 +115,7 @@ bin/factory worker --url https://<host>            # keep taking the host's appr
 - **Two settings** (`"widget": { "lockdown": ... }` in `factory.config.json`). `false`, the setting in this repository, was chosen for the hackathon: no sandbox, saved data allowed, and nothing stops the generated code from calling the host as the signed-in user. `true` ships and tests a sandboxed widget instead: scripts and forms only, under a content security policy that lets nothing load from anywhere, with no saved data; a script scan of the source says whether the code even tries.
 - **Strict when nobody is watching.** The worker accepts proposals automatically, so the ship gate is automatic too: a failing check, an unmet must requirement or an unfixed blocking review finding holds the build, and the host is told why.
 - **Live stages.** While it works, the worker posts the six stages and the check counts to the host, so the host can show the real state of the build.
+- **Its own illustration.** The last step of building draws the picture for the app's tile: an SVG drawn by an agent in the host's design language (`template-widget/art-style.md`: a fixed palette, paper cards, one gold-foil accent, no text), not a generated image. A script checks it is plain, safe SVG; the agent then looks at its own drawing rendered and may correct it once.
 
 ### Evidence pages
 
@@ -197,6 +198,7 @@ Settings are in `factory.config.json`: the model for each step, the number of ro
   "planning_write_plan": null,
   "building_build_and_fix": null,
   "building_test_in_browser": null,
+  "building_draw_art": null,
   "review_read_code": null,
   "extra_plant_bugs": null
 }
@@ -210,6 +212,7 @@ Settings are in `factory.config.json`: the model for each step, the number of ro
 | `planning_write_plan` | The planner that writes the plan you approve |
 | `building_build_and_fix` | The builder, its fix rounds, the review fix, and the solo builder in `baseline` |
 | `building_test_in_browser` | The testers that run each check in a browser |
+| `building_draw_art` | The illustrator that draws a widget's tile picture |
 | `review_read_code` | The reviewer that reads the finished code |
 | `extra_plant_bugs` | The agent that plants bugs for `plant` |
 
@@ -236,7 +239,8 @@ runs/<id>/
   rounds/<n>/results/       per scenario and attempt: page.txt, snapshot.yml, screenshot.png, console.txt, verdict.yaml
   review/                   review: the code as read, the findings, the fix and its re-test, your decision
   final/                    done: the version in use now
-  widget/                   widget runs: widget.html (the one file that ships), manifest.json, preview.png, evidence.html
+  widget/                   widget runs: widget.html (the one file that ships), manifest.json, art.svg (its tile
+                            illustration), preview.png, evidence.html
   versions/v1, v2, ...      every shipped version
   tickets/T001/             one ticket: the request, your answers, the change, its rounds and its evidence page
   transcripts/              everything every agent did

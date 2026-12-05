@@ -148,6 +148,7 @@ function stepOf(label: string): { step: string; who: string } {
   if (l.startsWith("spec-") || l.startsWith("analyst")) return { step: roleKey("spec"), who: `${pre}${ticket ? "Change Analyst" : "Spec Writer"}` };
   if (l.startsWith("scenario")) return { step: roleKey("scenario"), who: `${pre}Check Writer` };
   if (l.startsWith("planner")) return { step: roleKey("planner"), who: "Planner" };
+  if (l.startsWith("illustrator")) return { step: roleKey("illustrator"), who: "Illustrator" };
   if (l.startsWith("reviewer")) return { step: roleKey("reviewer"), who: `${pre}Reviewer` };
   if (l.startsWith("builder-review")) return { step: roleKey("builder"), who: `${pre}Builder · fixing review findings` };
   if (l.startsWith("baseline-builder")) return { step: roleKey("builder"), who: "Solo Builder (baseline)" };

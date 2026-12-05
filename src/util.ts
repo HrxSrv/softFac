@@ -33,6 +33,7 @@ export const ROLE_KEYS: Record<string, string> = {
   builder: "building_build_and_fix", // builds the app and fixes failures; also the solo builder in `baseline`
   tester: "building_test_in_browser", // runs one check in a browser and judges it
   reviewer: "review_read_code", // reads the finished code for security and logic faults, in its own session
+  illustrator: "building_draw_art", // draws a widget's tile illustration in the host's design language, last of all
   saboteur: "extra_plant_bugs", // plants bugs for `plant`, the tester check
 };
 // Names used before the stages were renamed after Mastra's (intake, triage, planning, building, review, done).

@@ -8,7 +8,8 @@ import { flushSpend, report } from "./report.ts";
 import { requirementsStep } from "./step1.ts";
 import { scenariosStep } from "./step2.ts";
 import { buildLoop } from "./step3.ts";
-import { loadState, log, read, runPaths, saveState, setStack, setWidget } from "./util.ts";
+import { illustrate } from "./art.ts";
+import { isWidget, loadState, log, read, runPaths, saveState, setStack, setWidget } from "./util.ts";
 import { publishWidget } from "./widget.ts";
 
 export async function pipeline(id: string, opt: Record<string, string | true>) {
@@ -29,6 +30,7 @@ export async function pipeline(id: string, opt: Record<string, string | true>) {
     if (opt.baseline === true) await baseline(run);
     report(run);
     evidenceForRun(run);
+    if (isWidget()) await illustrate(run); // the last step of building: the app's own illustration for its tile
     await publishWidget(run);
   } finally {
     flushSpend(run); // keep the cost record even when a step stops early

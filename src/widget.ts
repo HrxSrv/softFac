@@ -221,6 +221,8 @@ export async function publishWidget(run: Run): Promise<string | null> {
     entry: "widget.html",
     bytes: fs.statSync(file).size,
     preview: exists(path.join(dir, "preview.png")) ? "preview.png" : null,
+    // The tile illustration, drawn for this app in the host's design language. Show it as an image, never inline.
+    art: exists(path.join(dir, "art.svg")) ? "art.svg" : null,
     evidence: exists(path.join(dir, "evidence.html")) ? "evidence.html" : null,
     // How the host must show it. The factory tested the file under exactly this.
     embed: locked()

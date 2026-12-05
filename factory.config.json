@@ -7,6 +7,7 @@
     "planning_write_plan": null,
     "building_build_and_fix": null,
     "building_test_in_browser": null,
+    "building_draw_art": null,
     "review_read_code": null,
     "extra_plant_bugs": null
   },

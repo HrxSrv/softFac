@@ -12,6 +12,7 @@ import { runWorker } from "./worker.ts";
 import { fileTicket, listTickets, workQueue } from "./ticket.ts";
 import { ROOT, exists, loadState, log, read, runPaths, saveState, setStack, setWidget, write } from "./util.ts";
 import { publishWidget } from "./widget.ts";
+import { illustrate } from "./art.ts";
 
 const USAGE = `softFac: a software factory. Stages: Intake, Triage, Planning, Building, Review, Done
 
@@ -27,6 +28,7 @@ const USAGE = `softFac: a software factory. Stages: Intake, Triage, Planning, Bu
   factory baseline <id>          give the same idea to one builder alone and score it with the same tests
   factory plant <id> [--bugs 5]  plant bugs in the shipped build and count how many the tester catches
   factory report <id>            rewrite the report and the evidence pages
+  factory art <id>               draw a widget's tile illustration again
   factory dashboard [--port 4400] open the factory floor: every run, live, in the browser
   factory worker --url <host> [--token <t>] [--once]
                                  build for a host app (loompa): take its approved ideas, report each stage,
@@ -76,7 +78,7 @@ async function main() {
     saveState(run, { ...loadState(run), stack: opt.stack === "static" ? "static" : "vite", widget: opt.widget === true, stage: "intake", intake: { from: typeof opt.from === "string" ? path.basename(opt.from) : "typed", at: new Date().toISOString(), name: str("name"), description: str("description"), source: str("source") } });
     log(`\nIntake  Work item ${id} from ${typeof opt.from === "string" ? path.basename(opt.from) : "the typed request"}: ${seed.trim().split("\n").find((l) => l.trim() && !l.startsWith("#"))?.slice(0, 100) ?? ""}`);
     await pipeline(id, opt);
-  } else if (["resume", "baseline", "plant", "report", "ticket", "work", "tickets"].includes(cmd)) {
+  } else if (["resume", "baseline", "plant", "report", "ticket", "work", "tickets", "art"].includes(cmd)) {
     const id = pos[0];
     if (!id || !exists(runPaths(id).seed)) {
       const known = exists(path.join(ROOT, "runs")) ? fs.readdirSync(path.join(ROOT, "runs")).filter((d) => !d.startsWith(".")) : [];
@@ -100,6 +102,10 @@ async function main() {
           log(`Ticket ${t.id} is in the queue for ${id}.${opt.work === true ? "" : ` Work the queue with: factory work ${id}`}`);
         }
         if (cmd === "work" || (cmd === "ticket" && opt.work === true)) await workQueue(run);
+        if (cmd === "art") {
+          await illustrate(run, { redo: true });
+          await publishWidget(run);
+        }
         if (cmd === "baseline") await baseline(run);
         if (cmd === "plant") await plant(run, Number(opt.bugs ?? 5));
         if (cmd !== "ticket" || opt.work === true) report(run);

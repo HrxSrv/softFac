@@ -123,6 +123,7 @@ export async function runWorker(opt: { url: string; token?: string; once?: boole
         manifest: readJson(path.join(dir, "manifest.json")),
         widget_html: read(path.join(dir, "widget.html")),
         preview_png_base64: exists(preview) ? fs.readFileSync(preview).toString("base64") : null,
+        art_svg: exists(path.join(dir, "art.svg")) ? read(path.join(dir, "art.svg")) : null,
         stages: status?.stages ?? null,
       });
       log(ok ? `  Handed the widget for "${job.name}" back to the host.` : `  The host did not accept the widget for "${job.name}". It is in ${path.relative(process.cwd(), dir)}.`);
