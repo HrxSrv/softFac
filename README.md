@@ -1,73 +1,84 @@
 # softFac
 
-A software factory. You type an idea and answer a few questions. It builds a web app and checks it with tests that were written before the code, by an agent that is not the builder. After that it takes change requests and bug reports as tickets, and ships a change only when every earlier check still passes. You make the decisions; you do not read code.
+A software factory, organised by [Mastra's definition](https://mastra.ai/articles/what-is-ai-software-factory): work comes in through a defined intake, becomes a tracked work item, and moves through fixed stages, **Intake → Triage → Planning → Building → Review → Done**, with agents doing the work between checkpoints and a person making the decisions at three of them. It builds a web app, checks it with tests written before the code by an agent that is not the builder, has the code read by a separate reviewer, and ships only when a person says so. After that it takes change requests and bug reports as tickets that go through the same stages. You make the decisions; you do not read code.
 
 ```
-$ bin/factory new "A library late fee checker. I type the due date of a book and it tells me
-                   if the book is overdue and how much I owe. 50 yen per day, never more than 1000 yen."
+$ bin/factory new --from spec.md --id coverage
 
-Step 1  Requirements
-  4 gap-finders found 20 open decisions
-  Draft: 8 requirements, 3 from your words, 5 assumed
-  Question 1 of 5: If the due date is the 10th and today is the 11th, is that 1 day late?
-  ...
-  All 8 requirements confirmed
+Intake  Work item coverage from spec.md: Let a new ward-office clerk check a house application's coverage...
 
-Step 2  Scenarios
-  38 scenarios (11 happy, 18 edge, 9 negative)
+Triage  Agents look for gaps and contradictions; you answer and confirm the requirements
+  4 gap-finders found 14 open decisions
+  Question 1 of 3: Is a footprint equal to the limit within the limit?
+  All 5 requirements confirmed
 
-Step 3  Build, test, fix
-  Round 1: the builder is building the whole app (it sees all 38 scenarios)
-  Round 1: testing 38 scenarios, 4 at a time
-  ...
-  Shipped round 1 as version 1: 38 of 38 scenarios pass, 5 of 5 "must" requirements met
+Planning  Checks written before any code, then a plan for you to approve
+  22 scenarios written (3 are the worked examples from the spec)
+  The plan: one screen; rules R1-R3 with the exact numbers
+  Approve this plan? Press Enter to approve, or type what to change:
 
-$ bin/factory ticket latefee "Also show the date the fee reaches the 1000 yen cap." --work
+Building  One builder; testers who cannot see the code run every check; failures go back
+  Round 1: testing 22 scenarios, 4 at a time
+  Round 1 result: 22 of 22 pass
 
-Ticket T001  Also show the date the fee reaches the 1000 yen cap.
-  + new [should] (yours)   When the book is overdue but under the cap, the app shall show ...
-  4 new check(s) for this ticket
-  Before the change: 4 of 4 fail, as a check for something not yet built should
-  Round 1: the builder is making the change (42 checks in all: 4 new, 38 from before)
-  Shipped as version 2: 4 of 4 new checks pass, 38 of 38 earlier checks still pass
+Review  A reviewer who did not write the code reads it; then you decide
+  0 blocking, 2 advice
+  Ship version 1? Press Enter to ship, or type why not:
+
+Done  Shipped as version 1: 22 of 22 checks pass, 3 of 3 must requirements met
+  Worked examples from the request: 3 of 3 give the same result
 ```
 
 ## How it works
 
-| Step | Who does it | What comes out |
-|---|---|---|
-| 1. Requirements | Four gap-finder agents, a spec agent, and you | `spec/requirements.yaml`: each requirement marked as yours or as a guess, all confirmed by you |
-| 2. Scenarios | A scenario agent that never sees the app | `scenarios/`: at least four checks per requirement, written before any code exists |
-| 3. Build, test, fix | One builder agent, tester agents, and a plain script between them | `final/`: the best build, with recorded evidence for every check |
+| Stage | Who does it | Who decides | What comes out |
+|---|---|---|---|
+| **Intake** | The script | | A work item: the request saved word for word (`seed.txt`). Requests come as a spec file in the format of [`docs/intake.md`](docs/intake.md), typed text, or a ticket |
+| **Triage** | Four gap-finder agents and a spec agent | You confirm the requirements | `spec/requirements.yaml`: each requirement marked as yours or as a guess |
+| **Planning** | A check writer that never sees the app, then a planner | You approve the plan | `scenarios/`: at least four checks per requirement, written before any code, one per worked example in the spec; `plan/plan.md`: screens and exact rules |
+| **Building** | One builder, tester agents, and a plain script between them | | The best build after at most three rounds, with recorded evidence for every check |
+| **Review** | A reviewer in its own session, reading the code; the builder fixes blocking findings once | You decide to ship | `review/review.json`: findings, the fix and its re-test, your decision |
+| **Done** | The script | | `final/` and `versions/v1`, `evidence.html`, `report.md` |
 
-The coordinator is ordinary code (`src/`), not an agent. It decides the order of work, what each agent may see, and when to stop.
+The coordinator is ordinary code (`src/`), not an agent. It decides the order of work, what each agent may see, and when to stop. Each agent has one job, a fixed folder and fixed permissions, and every session's transcript is kept (`transcripts/`), so the run is its own audit log. Context follows the work item: everything about it lives in its run folder.
 
-### Step 1: nothing is built on a guess
+### Triage: nothing is built on a guess
 
-- Four reviewers each look for one kind of gap in your idea: inputs, error cases, limits, and who the user is.
-- A spec agent drafts requirements. Each is marked `origin: human` (you said it) or `origin: assumed` (it guessed).
+- Four reviewers each look for one kind of gap in the request: inputs, error cases, limits, and who the user is.
+- A spec agent drafts requirements. Each is marked `origin: human` (the request said it) or `origin: assumed` (it guessed).
 - You get at most five questions, the ones that would change the product most. Enter accepts the proposed answer.
 - You see every requirement and confirm the list. Only the script can mark a requirement confirmed.
 
-### Step 2: checks come before code
+### Planning: checks and a plan before code
 
-- A separate agent writes scenarios from the confirmed requirements: what a user does, and what must then be true.
+- A separate agent writes checks from the confirmed requirements: what a user does, and what must then be true. Each worked example in the spec becomes a check titled "Worked example: …"; these are the acceptance checks.
 - Each expectation is `present` or `absent` (exact text, checked by a script) or `judged` (decided by the tester, with proof).
-- Optionally (`heldBackPerRequirement`), a script holds one scenario per requirement back from the builder, to show it built to the requirement and not to the examples. This is off by default.
 - If the agent cannot say what should happen, the requirement comes back to you as a question.
+- A planner then writes the plan in plain words: the screens, the exact logic of every rule with its numbers, what is kept, what is out of scope, and where a builder is likely to go wrong. You approve it or ask for a change (twice at most). The builder follows it.
+- Optionally (`heldBackPerRequirement`), a script holds one check per requirement back from the builder. This is off by default.
 
-### Step 3: the builder never grades its own work
+### Building: the builder never grades its own work
 
-- One builder builds the whole app in one session. It reads your exact words, your answers, the requirements and the scenarios it is allowed to see.
+- One builder builds the whole app in one session. It reads the request word for word, your answers, the requirements, the plan and the checks.
 - The script builds the app and serves it. A build error is a failed round.
-- Tester agents run every scenario in a real browser. A tester can run one command (the browser tool) and can read only its own empty folder, so it cannot look at the source.
+- Tester agents run every check in a real browser. A tester can run one command (the browser tool) and can read only its own empty folder, so it cannot look at the source.
 - The script, not the tester, records the final page: text, element tree, screenshot and console.
 - A pass needs proof. For a judged check, the tester must quote words from the page, and the script confirms the quote is on the recorded page.
-- A scenario that fails is run once more by a fresh tester before the builder hears about it.
+- A check that fails is run once more by a fresh tester before the builder hears about it.
 - Failures go back to the builder with the step, what was seen, what was expected, and the evidence files.
 - A failure that survives two rounds goes to a fresh builder session with no memory of the earlier attempts.
-- Every scenario is re-run every round. After at most three rounds the best build ships, not the last one.
-- Done means every `must` requirement has all its scenarios passing.
+- Every check is re-run every round. After at most three rounds the best build goes to review, not the last one.
+
+### Review: a second reader, then your decision
+
+- A reviewer that did not write the code reads all of it in its own session, read-only, against the requirements, the plan and the test results: security (user input written into the page as HTML, `eval`, calls to outside addresses, secrets), every rule against its requirement (limits, boundaries, rounding, dates), crashes on empty or odd input, and requirements not done at all.
+- A finding is `blocking` only if it can give a user a wrong result, harm them, or leave a requirement unmet; everything else is advice.
+- Blocking findings go back to the builder once. Every check is then run again, and the fix is kept only if nothing that passed before now fails.
+- You see the test results and the findings and decide: Enter ships, anything else holds it, with your reason recorded. `factory resume` asks again.
+
+### Done
+
+The work item is done when it ships: the build becomes `final/` and `versions/v1`, and the evidence page and report are written. Acceptance is shown separately from the test count: how many of the spec's worked examples give the same result, and whether every `must` requirement has all its checks passing.
 
 ### After the first build: tickets
 
@@ -79,13 +90,13 @@ bin/factory work <run>         # works through the queue, oldest first
 bin/factory tickets <run>      # what became of each ticket
 ```
 
-Each ticket goes through the same stations as a new product, scaled down to the change:
+Each ticket goes through the same six stages as a new product, scaled down to the change:
 
-1. **What does it change?** An agent works out which requirements are added, reworded or removed, or that it is a bug against an existing requirement, or that there is nothing to do. It asks you at most three questions and you confirm the change.
-2. **Checks first.** New scenarios are written for the change before it is built. Checks of a reworded or removed requirement are retired.
+1. **Intake and triage: what does it change?** An agent works out which requirements are added, reworded or removed, or that it is a bug against an existing requirement, or that there is nothing to do. It asks you at most three questions and you confirm the change.
+2. **Planning: checks first.** New scenarios are written for the change before it is built. Checks of a reworded or removed requirement are retired.
 3. **Run the new checks on the old version.** A check for something not yet built should fail there. For a bug report, if the new check passes, the bug was not reproduced and nothing is changed.
-4. **Build, then run everything.** The builder makes the change, and every check the product has is run again, old and new.
-5. **The gate.** The change ships as a new version only if its own checks pass and nothing that passed before now fails. Otherwise the product stays on its version, and its requirements and checks are put back as they were.
+4. **Building: build, then run everything.** The builder makes the change, and every check the product has is run again, old and new.
+5. **The gate, then review.** The change goes to review only if its own checks pass and nothing that passed before now fails. A separate reviewer reads it, blocking findings are fixed once (kept only if nothing regresses), and you decide whether it ships as a new version. Otherwise the product stays on its version, and its requirements and checks are put back as they were.
 
 Every scenario ever written stays in use until its requirement changes, so the checks add up: the tenth ticket has to keep the first nine working.
 
@@ -104,7 +115,7 @@ A live view of every product the factory is building, organised the way factory 
 | Page | Answers |
 |---|---|
 | Overview | What is happening now (the work item in progress, its stations and the agents on it), what needs you, three health numbers, and each requirement with its checks |
-| Work | Every work item on a board: the first build and each ticket, from Queued to Shipped or Not Shipped. Open one for the request, the decisions, what it changes and its rounds |
+| Work | Every work item on a board with one column per stage: Intake, Triage, Planning, Building, Review, Done. Open one for the request, the decisions, what it changes and its rounds |
 | Checks | Every check grouped by requirement, failures first, with filters and the recorded screenshot |
 | Agents | Who is working, the tool and model of each step, and every session with its time, tokens or cost |
 
@@ -159,28 +170,34 @@ To try another model for one run without editing the config: `SOFTFAC_MODELS='{"
 
 Settings are in `factory.config.json`: the model for each step, the number of rounds, how many testers run at once, and whether to hold scenarios back from the builder (`heldBackPerRequirement`, off by default).
 
-### Choosing a model and a tool for each step
+### Choosing a model and a tool for each stage
 
 ```json
 "models": {
   "default": "claude-opus-5-5",
-  "step1_find_gaps": null,
-  "step1_write_requirements": null,
-  "step2_write_scenarios": null,
-  "step3_build_and_fix": null,
-  "step3_test_in_browser": null,
+  "triage_find_gaps": null,
+  "triage_write_requirements": null,
+  "planning_write_checks": null,
+  "planning_write_plan": null,
+  "building_build_and_fix": null,
+  "building_test_in_browser": null,
+  "review_read_code": null,
   "extra_plant_bugs": null
 }
 ```
 
 | Setting | Agents it controls |
 |---|---|
-| `step1_find_gaps` | The four reviewers that find what your idea leaves undecided |
-| `step1_write_requirements` | The agent that drafts the requirements and the questions for you |
-| `step2_write_scenarios` | The agent that writes the checks before any code exists |
-| `step3_build_and_fix` | The builder, its fix rounds, and the solo builder in `baseline` |
-| `step3_test_in_browser` | The testers that run each scenario in a browser |
+| `triage_find_gaps` | The four reviewers that find what the request leaves undecided |
+| `triage_write_requirements` | The agent that drafts the requirements and the questions for you |
+| `planning_write_checks` | The agent that writes the checks before any code exists |
+| `planning_write_plan` | The planner that writes the plan you approve |
+| `building_build_and_fix` | The builder, its fix rounds, the review fix, and the solo builder in `baseline` |
+| `building_test_in_browser` | The testers that run each check in a browser |
+| `review_read_code` | The reviewer that reads the finished code |
 | `extra_plant_bugs` | The agent that plants bugs for `plant` |
+
+The older names (`step1_find_gaps` and so on) are still accepted.
 
 `null` means "use `default`". A plain model name runs on Claude Code. Put a tool name in front to use another agent tool:
 
@@ -189,18 +206,20 @@ Settings are in `factory.config.json`: the model for each step, the number of ro
 
 Each tool gets the same limits: a tester may run only the browser tool and read only its own folder, and anything else is refused without asking. Antigravity reports tokens, not cost, so its agents show "not reported" in the report. Adding another tool is one entry in `RUNNERS` in `src/agent.ts`.
 
-For one run only, without editing the file: `SOFTFAC_MODELS='{"step3_test_in_browser":"agy:gemini-4-neon-high"}' bin/factory new "<idea>"`.
+For one run only, without editing the file: `SOFTFAC_MODELS='{"building_test_in_browser":"agy:gemini-4-neon-high"}' bin/factory new "<idea>"`.
 
 ## What a run leaves behind
 
 ```
 runs/<id>/
-  seed.txt                  your idea, exactly as typed
-  spec/                     open decisions, your answers, the confirmed requirements
-  scenarios/                every scenario in use, plus retired ones
+  seed.txt                  intake: the request, exactly as it arrived
+  spec/                     triage: open decisions, your answers, the confirmed requirements
+  scenarios/                planning: every check in use, plus retired ones
+  plan/plan.md              planning: the plan you approved
   rounds/<n>/snapshot/      the code exactly as it was tested
   rounds/<n>/results/       per scenario and attempt: page.txt, snapshot.yml, screenshot.png, console.txt, verdict.yaml
-  final/                    the version in use now
+  review/                   review: the code as read, the findings, the fix and its re-test, your decision
+  final/                    done: the version in use now
   versions/v1, v2, ...      every shipped version
   tickets/T001/             one ticket: the request, your answers, the change, its rounds and its evidence page
   transcripts/              everything every agent did
@@ -213,4 +232,5 @@ runs/<id>/
 - Products are single-page web apps with no backend: Vite + React + TypeScript by default, or plain HTML, JS and CSS. That keeps every test independent and every result checkable.
 - The builder's file tools are confined to its folder, but its shell is not. After each session the script goes through every command the builder ran and reports any that reached for test results or other files it was not given.
 - Checks that need judgement still rest on an agent. The quote rule and the re-run reduce wrong verdicts; they do not remove them.
-- The questions step only helps when a person answers. With `--yes` the factory builds on its own guesses.
+- The questions, the plan approval and the ship decision only help when a person answers. With `--yes` the factory accepts its own proposals, and the report says nobody confirmed them.
+- The reviewer reads code; it does not run it. Its findings are an agent's opinion, which is why a fix is kept only if every check still passes, and why a person decides.

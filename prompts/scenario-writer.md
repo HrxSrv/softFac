@@ -18,6 +18,8 @@ The requirements the owner confirmed:
 {{requirements}}
 </requirements>
 
+If the idea lists worked examples (cases the person worked through by hand, with the result they reached), write one scenario for each that enters the same inputs and expects the same result, and start its title with "Worked example:". These are the acceptance checks: the product is not done until it gives the person's own answers. They count toward the requirement they belong to.
+
 Write at least {{min}} scenarios for every requirement. At least one per requirement must be `edge` (a boundary: exactly on the limit, the smallest or largest allowed value, an empty list) or `negative` (the user does something wrong or leaves something out). Edge and negative scenarios are where builders go wrong, so choose the ones most likely to expose a wrong guess.
 
 Rules for each scenario:

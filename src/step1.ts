@@ -68,10 +68,10 @@ export function importRequirements(run: Run, summary: string, given: { statement
 export async function requirementsStep(run: Run): Promise<Spec> {
   if (exists(run.req) && readYaml(run.req).confirmed) {
     const spec = readYaml(run.req) as Spec;
-    log(`\nStep 1  Requirements\n  ${spec.requirements.length} requirements, already confirmed`);
+    log(`\nTriage  Requirements\n  ${spec.requirements.length} requirements, already confirmed`);
     return spec;
   }
-  log("\nStep 1  Requirements");
+  log("\nTriage  Agents look for gaps and contradictions; you answer and confirm the requirements");
   const seed = read(run.seed);
   const base = { cwd: run.spec, transcripts: run.transcripts };
 

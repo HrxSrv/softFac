@@ -4,6 +4,7 @@ What you have, all in `spec/`:
 - `spec/seed.txt`: the idea, in the owner's exact words.
 - `spec/answers.yaml`: the owner's answers to the factory's questions, in their exact words.
 - `spec/requirements.yaml`: the requirements the owner confirmed. This is what the product must do.
+- `spec/plan.md` (if present): the plan the owner approved: the screens and the exact rules. Follow it.
 - `spec/scenarios/`: checks written from those requirements before any code existed. Each one says what a user does and what must then be true.
 
 {{tester_note}}

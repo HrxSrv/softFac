@@ -28,11 +28,10 @@
   function link(params, label, cls) { return '<a class="' + (cls || "link") + '" href="' + href(params) + '" data-nav="' + esc(JSON.stringify(params)) + '">' + label + "</a>"; }
   function href(p) { var u = new URLSearchParams(); u.set("run", state.runId || ""); if (p.tab && p.tab !== "overview") u.set("tab", p.tab); if (p.item) u.set("item", p.item); if (p.filter && p.filter !== "all") u.set("filter", p.filter); return "?" + u.toString(); }
   var VERDICT = { pass: ["Passed", "green"], fail: ["Failed", "red"], invalid: ["Not Judged", "amber"], testing: ["Testing", "blue"], retesting: ["Re-Testing", "blue"], waiting: ["Queued", "gray"] };
-  var ITEM = { queued: ["Queued", "gray"], in_progress: ["In Progress", "blue"], stopped: ["Stopped", "amber"], shipped: ["Shipped", "green"], failed: ["Not Shipped", "red"], not_reproduced: ["Not Reproduced", "amber"], rejected: ["Nothing to Build", "gray"] };
-  var STEP = { step1_find_gaps: "Find Gaps", step1_write_requirements: "Write Requirements", step2_write_scenarios: "Write Checks", step3_build_and_fix: "Build and Fix", step3_test_in_browser: "Test in Browser", extra_plant_bugs: "Plant Bugs", other: "Other" };
+  var ITEM = { queued: ["Queued", "gray"], in_progress: ["In Progress", "blue"], stopped: ["Stopped", "amber"], shipped: ["Shipped", "green"], failed: ["Not Shipped", "red"], not_reproduced: ["Not Reproduced", "amber"], rejected: ["Nothing to Build", "gray"], held: ["Held at Review", "amber"] };
+  var STEP = { triage_find_gaps: "Triage · Find Gaps", triage_write_requirements: "Triage · Write Requirements", planning_write_checks: "Planning · Write Checks", planning_write_plan: "Planning · Write Plan", building_build_and_fix: "Building · Build and Fix", building_test_in_browser: "Building · Test in Browser", review_read_code: "Review · Read the Code", extra_plant_bugs: "Plant Bugs", other: "Other" };
   // Short names sit under the tracker; the long ones say what the station is doing.
-  var STAGE_LONG = { Requirements: "Working out the requirements", Checks: "Writing the checks", Build: "Building", Test: "Testing everything", Ship: "Shipping",
-    Understand: "Working out what the request changes", Before: "Running the new checks on the current version" };
+  var STAGE_LONG = { Intake: "Taking in the request", Triage: "Working out the requirements", Planning: "Writing the checks and the plan", Building: "Building and testing", Review: "Reviewing the code", Done: "Shipping" };
   var CHEVRON = '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>';
 
   function stages(list) {
@@ -122,15 +121,13 @@
   // ---------- Work: a board of work items, and one item's page ----------
   function work(d) {
     if (state.item && item(d, state.item)) return workItem(d, item(d, state.item));
-    var cols = [
-      ["Queued", ["queued"]], ["In Progress", ["in_progress", "stopped"]], ["Shipped", ["shipped"]], ["Not Shipped", ["failed", "not_reproduced", "rejected"]],
-    ];
+    var cols = ["Intake", "Triage", "Planning", "Building", "Review", "Done"];
     var board = '<div class="board">' + cols.map(function (c) {
-      var items = d.workItems.filter(function (w) { return c[1].indexOf(w.status) >= 0; });
-      return '<div class="column"><div class="column-head"><span class="name text-label-13">' + c[0] + '</span><span class="text-label-13 muted num">' + items.length + "</span></div>" +
+      var items = d.workItems.filter(function (w) { return w.column === c; });
+      return '<div class="column' + (items.length ? "" : " is-empty") + '"><div class="column-head"><span class="name text-label-13">' + c + '</span><span class="text-label-13 muted num">' + items.length + "</span></div>" +
         (items.length ? items.map(card).join("") : '<div class="placeholder text-label-13">None</div>') + "</div>";
     }).join("") + "</div>";
-    return '<div class="page">' + section("Work", "Every request goes through the same stations: the first build, then each change request or bug report filed as a ticket.", board,
+    return '<div class="page wide">' + section("Work", "Every request moves through the same six stages, the first build and each change request or bug report alike. People decide at Triage (requirements), Planning (the plan) and Review (ship or not).", board,
       '<code class="text-label-12-mono muted">bin/factory ticket ' + esc(d.id) + ' "…"</code>') + "</div>";
   }
   function card(w) {
@@ -162,6 +159,24 @@
       var body = c.kind === "nothing" ? '<p class="quote text-copy-14">' + esc(c.reason) + "</p>" : c.kind === "bug" ? '<p class="quote text-copy-14">No requirement changes. The report says the product is not doing what ' + esc(c.bugOf.join(", ")) + " already says.</p>" :
         '<div class="material-base changes">' + rows.map(function (r) { return '<div class="change"><span class="text-label-13 strong">' + esc(r[0]) + '</span><div><div class="text-copy-14 strong">' + esc(r[1]) + "</div>" + (r[2] ? '<div class="was text-copy-13">It used to say: ' + esc(r[2]) + "</div>" : "") + "</div></div>"; }).join("") + "</div>";
       html += section("What It Changes", c.summary ? esc(c.summary) : null, body);
+    }
+    if (w.plan) {
+      var pl = w.plan;
+      html += section("Plan", (pl.approvedBy ? "Approved by " + esc(pl.approvedBy) + " before any code was written. " : "") + esc(pl.deliverable),
+        '<div class="material-base table-wrap"><table class="table"><thead><tr><th>Screen</th><th>Shows</th><th>The User Can</th></tr></thead><tbody>' + pl.screens.map(function (x) {
+          return '<tr><td class="strong">' + esc(x.name) + "</td><td>" + esc(x.shows) + "</td><td>" + esc(x.user_can) + "</td></tr>";
+        }).join("") + "</tbody></table></div>" +
+        (pl.rules.length ? '<dl class="material-base desc">' + pl.rules.map(function (r) { return '<div><dt class="text-copy-14 mono">' + esc(r.requirement) + '</dt><dd class="text-copy-14">' + esc(r.logic) + "</dd></div>"; }).join("") + "</dl>" : ""));
+    }
+    if (w.review) {
+      var rv = w.review, blocking = rv.findings.filter(function (f) { return f.severity === "blocking"; }).length;
+      var decision = rv.decision === "ship" ? badge("Approved to Ship", "green") : badge("Held", "amber");
+      html += section("Review", "A reviewer who did not write the code read all of it. " + esc(rv.summary), '<div class="review-head">' + decision + '<span class="text-label-13 muted">by ' + esc(rv.by) + (rv.reason ? ": “" + esc(rv.reason) + "”" : "") + "</span>" +
+        badge(blocking + " Blocking", blocking ? "red" : "gray") + badge((rv.findings.length - blocking) + " Advice", "gray") + "</div>" +
+        (rv.fix ? '<p class="quote text-copy-14">Blocking findings went back to the builder and every check ran again: ' + esc(rv.fix.after) + ". The fix was " + (rv.fix.kept ? "kept." : "thrown away (" + esc(rv.fix.why) + ").") + "</p>" : "") +
+        (rv.findings.length ? '<div class="material-base table-wrap"><table class="table"><thead><tr><th>Finding</th><th>Where</th><th>Problem</th><th>Fix</th></tr></thead><tbody>' + rv.findings.map(function (f) {
+          return "<tr><td>" + badge(f.id + " " + (f.severity === "blocking" ? "Blocking" : "Advice"), f.severity === "blocking" ? "red" : "gray") + '</td><td class="mono text-label-13">' + esc(f.file + (f.line ? ":" + f.line : "")) + "</td><td>" + esc(f.problem) + "</td><td>" + esc(f.fix) + "</td></tr>";
+        }).join("") + "</tbody></table></div>" : ""));
     }
     if (w.checks && w.checks.newTotal != null)
       html += section("Checks", "A change ships only if its own checks pass and every earlier check still passes.", '<div class="material-base numbers">' +
@@ -209,7 +224,7 @@
     html += section("Working Now", null, d.agents.active.length ? '<div class="material-base table-wrap"><table class="table"><thead><tr><th>Agent</th><th>Step</th><th>Model</th><th>Last Action</th><th>Running For</th></tr></thead><tbody>' + d.agents.active.map(function (a) {
       return '<tr><td class="nowrap strong">' + esc(a.who) + '</td><td class="nowrap">' + esc(STEP[a.step] || a.step) + '</td><td class="nowrap text-label-13-mono">' + esc(a.model) + " · " + esc(a.tool) + '</td><td class="text-label-13-mono" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(a.lastAction) + '">' + esc(a.lastAction || "Thinking") + '</td><td class="num">' + dur(Date.now() - a.startedAt) + "</td></tr>";
     }).join("") + "</tbody></table></div>" : '<div class="material-base all-clear"><span class="text-copy-14">No agent is working.</span></div>');
-    html += section("By Step", "Each step can run on its own tool and model, set in factory.config.json.", d.agents.steps.length ? '<div class="material-base table-wrap"><table class="table"><thead><tr><th>Step</th><th>Tool and Model</th><th>Sessions</th><th>Agent Minutes</th><th>Tokens</th><th>Cost</th></tr></thead><tbody>' + d.agents.steps.map(function (s) {
+    html += section("By Step", "Each stage's agents can run on their own tool and model, set in factory.config.json.", d.agents.steps.length ? '<div class="material-base table-wrap"><table class="table"><thead><tr><th>Step</th><th>Tool and Model</th><th>Sessions</th><th>Agent Minutes</th><th>Tokens</th><th>Cost</th></tr></thead><tbody>' + d.agents.steps.map(function (s) {
       return '<tr><td class="nowrap strong">' + esc(STEP[s.step] || s.step) + '</td><td class="nowrap text-label-13-mono">' + esc(s.tools) + " · " + esc(s.models) + '</td><td class="num">' + s.sessions + '</td><td class="num">' + s.minutes.toFixed(1) + '</td><td class="num">' + (s.tokens ? Math.round(s.tokens / 1000).toLocaleString() + "k" : "—") + '</td><td class="num">' + (s.costUsd != null ? "$" + s.costUsd.toFixed(2) : "—") + "</td></tr>";
     }).join("") + "</tbody></table></div>" : empty("No sessions yet", "Agents appear here as soon as the factory starts them."));
     html += section("Recent Sessions", null, d.agents.recent.length ? '<div class="material-base table-wrap"><table class="table"><thead><tr><th>Agent</th><th>Step</th><th>Model</th><th>Started</th><th>Took</th><th>Result</th></tr></thead><tbody>' + d.agents.recent.map(function (a) {

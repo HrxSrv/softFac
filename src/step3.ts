@@ -10,6 +10,8 @@ import type { Run } from "./util.ts";
 import type { Spec } from "./step1.ts";
 import type { Loaded, Scenario } from "./step2.ts";
 import { summarize, testAll } from "./tester.ts";
+import { reviewStep } from "./review.ts";
+import { planPaths } from "./plan.ts";
 import type { ScenarioResult, Summary } from "./tester.ts";
 
 export const BUILDER_TOOLS = "Bash,Read,Edit,Write,Glob,Grep";
@@ -211,6 +213,7 @@ export function writeSpecIntoWorkspace(run: Run, spec: Spec, visible: Scenario[]
   write(path.join(run.workspace, "spec", "seed.txt"), read(run.seed)); // the owner's words, verbatim
   write(path.join(run.workspace, "spec", "answers.yaml"), exists(run.answers) ? read(run.answers) : "answers: []\n");
   writeYaml(path.join(run.workspace, "spec", "requirements.yaml"), spec);
+  if (exists(planPaths(run).md)) write(path.join(run.workspace, "spec", "plan.md"), read(planPaths(run).md));
   fs.rmSync(path.join(run.workspace, "spec", "scenarios"), { recursive: true, force: true });
   for (const s of visible) writeYaml(path.join(run.workspace, "spec", "scenarios", `${s.id}.yaml`), s);
 }
@@ -225,9 +228,11 @@ export function ship(run: Run, snapshot: string, version: number) {
 }
 
 /** Build a new product from confirmed requirements and scenarios. */
-export async function buildLoop(run: Run, spec: Spec, sc: Loaded) {
-  log("\nStep 3  Build, test, fix");
+export async function buildLoop(run: Run, spec: Spec, sc: Loaded, opts: { review?: boolean } = {}) {
+  log("\nBuilding  One builder; testers who cannot see the code run every check; failures go back");
   const state = loadState(run);
+  state.stage = "building";
+  saveState(run, state);
   const session = `b-${run.id}`;
   const { summaries, best } = await runLoop({
     run,
@@ -251,16 +256,38 @@ export async function buildLoop(run: Run, spec: Spec, sc: Loaded) {
     },
   });
 
-  ship(run, path.join(run.rounds, String(best.round), "snapshot"), 1);
+  // Review: a reviewer who did not write the code reads it, blocking findings are fixed once, and a person decides.
+  let snapshot = path.join(run.rounds, String(best.round), "snapshot");
+  let shipped = best;
+  if (opts.review !== false) {
+    state.stage = "review";
+    saveState(run, state);
+    const rv = await reviewStep({ run, spec, scenarios: sc.all, best, bestSnapshot: snapshot, dir: path.join(run.dir, "review"), labelPrefix: "", tag: run.id, state, save: () => saveState(run, state), what: "version 1" });
+    if (rv.decision !== "ship") {
+      state.stage = "held";
+      state.held = rv.reason;
+      saveState(run, state);
+      log(`\n  Not shipped: held by ${rv.by}. To decide again: factory resume ${run.id}`);
+      return { summaries, best };
+    }
+    snapshot = rv.snapshot;
+    shipped = rv.summary;
+    state.approved_by = rv.by;
+  }
+  ship(run, snapshot, 1);
   // The run is over, so any held-back scenarios join the repository for anyone to read.
   for (const s of sc.hidden) writeYaml(path.join(run.scenarios, "hidden", `${s.id}.yaml`), s);
   state.best_round = best.round;
   state.done = true;
+  state.stage = "done";
+  delete state.held;
   state.version = 1;
-  state.passing = Object.entries(best.scenarios).filter(([, x]) => x.verdict === "pass").map(([id]) => id);
+  state.passing = Object.entries(shipped.scenarios).filter(([, x]) => x.verdict === "pass").map(([id]) => id);
   saveState(run, state);
-  const left = Object.entries(best.scenarios).filter(([, x]) => x.verdict !== "pass");
-  log(`\n  Shipped round ${best.round} to ${path.relative(ROOT, run.final)} as version 1: ${line(best)}`);
+  const left = Object.entries(shipped.scenarios).filter(([, x]) => x.verdict !== "pass");
+  const worked = sc.all.filter((s) => /^worked example/i.test(s.title));
+  log(`\nDone  Shipped to ${path.relative(ROOT, run.final)} as version 1: ${line(shipped)}`);
+  if (worked.length) log(`  Worked examples from the request: ${worked.filter((s) => shipped.scenarios[s.id]?.verdict === "pass").length} of ${worked.length} give the same result`);
   if (left.length) {
     log("  Left for you to look at:");
     for (const [id, x] of left) log(`    ${x.verdict === "fail" ? "✗" : "?"} ${id}  ${x.title}`);

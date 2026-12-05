@@ -11,6 +11,8 @@ import { flushSpend } from "./report.ts";
 import type { Requirement, Spec } from "./step1.ts";
 import { addScenarios, loadScenarios, retireScenarios, tidyScenarios, undoScenarioChanges } from "./step2.ts";
 import { BUILDER_ALLOWED, BUILDER_TOOLS, restoreWorkspace, runLoop, ship, testWorkspace, writeSpecIntoWorkspace } from "./step3.ts";
+import { reviewStep } from "./review.ts";
+import type { Summary } from "./tester.ts";
 import { cfg, copyDir, exists, loadState, log, prompt, read, readJson, readYaml, saveState, toYaml, write, writeJson, writeYaml } from "./util.ts";
 import type { Run } from "./util.ts";
 
@@ -18,7 +20,7 @@ export type Ticket = {
   id: string;
   text: string; // the owner's words, exactly as filed
   filed_at: string;
-  status: "queued" | "in_progress" | "shipped" | "failed" | "not_reproduced" | "rejected";
+  status: "queued" | "in_progress" | "shipped" | "failed" | "not_reproduced" | "rejected" | "held";
   outcome?: any;
 };
 export type Delta = {
@@ -335,13 +337,30 @@ async function workTicket(run: Run, t: Ticket) {
   };
   if (best.build_ok && !regressions.length && !newFailing.length) {
     const v = version + 1;
-    ship(run, path.join(dir, "rounds", String(best.round), "snapshot"), v);
+    // Review: a separate reviewer reads the change, blocking findings are fixed once, and a person decides.
+    const gateFor = (s: Summary) => {
+      const vv = (id: string) => s.scenarios[id]?.verdict;
+      const reg = earlier.filter((id) => wasPassing.includes(id) && vv(id) === "fail");
+      const nf = added.filter((id) => vv(id) === "fail");
+      return !s.build_ok ? "the build fails" : reg.length ? `${reg.length} check(s) that passed before now fail` : nf.length ? `${nf.length} new check(s) fail` : null;
+    };
+    const rv = await reviewStep({ run, spec, scenarios: sc.all, best, bestSnapshot: path.join(dir, "rounds", String(best.round), "snapshot"), dir: path.join(dir, "review"), labelPrefix: `${t.id}-`, tag: `${run.id}-${t.id}`, state: st.loop, save, what: `${t.id} as version ${v}`, mustNotShip: gateFor });
+    if (rv.decision !== "ship") {
+      log(`  Not shipped: held by ${rv.by}. The product stays on version ${version}.`);
+      await undo();
+      return close("held", { reason: `held at review by ${rv.by}: ${rv.reason}`, stays_on_version: version, review_findings: rv.findings.length, ...facts });
+    }
+    const fv = (id: string) => rv.summary.scenarios[id]?.verdict;
+    facts.new_passing = added.filter((id) => fv(id) === "pass").length;
+    facts.earlier_still_passing = earlier.filter((id) => fv(id) === "pass").length;
+    facts.could_not_be_judged = sc.all.filter((s) => fv(s.id) === "invalid").map((s) => s.id);
+    ship(run, rv.snapshot, v);
     const rs = loadState(run);
     rs.version = v;
-    rs.passing = sc.all.filter((s) => verdict(s.id) === "pass").map((s) => s.id);
+    rs.passing = sc.all.filter((s) => fv(s.id) === "pass").map((s) => s.id);
     saveState(run, rs);
     log(`  Shipped as version ${v}: ${facts.new_passing} of ${facts.new_checks} new checks pass, ${facts.earlier_still_passing} of ${facts.earlier_checks_rerun} earlier checks still pass`);
-    return close("shipped", { version: v, shipped_round: best.round, ...facts });
+    return close("shipped", { version: v, shipped_round: best.round, approved_by: rv.by, review_findings: rv.findings.length, review_fix_kept: rv.fix?.kept ?? null, ...facts });
   }
   const reason = !best.build_ok ? "the build fails" : regressions.length ? `${regressions.length} check(s) that passed before now fail` : `${newFailing.length} of the new checks still fail after ${summaries.length} round(s)`;
   log(`  Not shipped: ${reason}. The product stays on version ${version}, and its requirements and checks are as they were.`);

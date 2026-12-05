@@ -121,6 +121,16 @@ function transcriptInfo(file: string): TInfo | null {
   return info;
 }
 
+/** The approved plan and the review, trimmed to what the work item page shows. */
+function planView(p: any, approvedBy: string | null) {
+  if (!p) return null;
+  return { deliverable: p.deliverable, screens: p.screens ?? [], rules: p.rules ?? [], risks: p.risks ?? [], approvedBy };
+}
+function reviewView(r: any) {
+  if (!r) return null;
+  return { summary: r.review_summary, findings: r.findings ?? [], fix: r.fix ?? null, decision: r.decision, by: r.by, reason: r.reason ?? null };
+}
+
 /** Which step of the factory a transcript belongs to, from the name the factory gave it. */
 function stepOf(label: string): { step: string; who: string } {
   const tester = /(S-R\d+-\d+)-a(\d+)/.exec(label);
@@ -131,7 +141,10 @@ function stepOf(label: string): { step: string; who: string } {
   const round = /round(\d+)/.exec(l)?.[1];
   if (l.startsWith("gap-")) return { step: roleKey("gap"), who: `Gap Finder · ${l.slice(4).split("-")[0]}` };
   if (l.startsWith("spec-") || l.startsWith("analyst")) return { step: roleKey("spec"), who: `${pre}${ticket ? "Change Analyst" : "Spec Writer"}` };
-  if (l.startsWith("scenario")) return { step: roleKey("scenario"), who: `${pre}Scenario Writer` };
+  if (l.startsWith("scenario")) return { step: roleKey("scenario"), who: `${pre}Check Writer` };
+  if (l.startsWith("planner")) return { step: roleKey("planner"), who: "Planner" };
+  if (l.startsWith("reviewer")) return { step: roleKey("reviewer"), who: `${pre}Reviewer` };
+  if (l.startsWith("builder-review")) return { step: roleKey("builder"), who: `${pre}Builder · fixing review findings` };
   if (l.startsWith("baseline-builder")) return { step: roleKey("builder"), who: "Solo Builder (baseline)" };
   if (l.startsWith("builder")) return { step: roleKey("builder"), who: `${pre}Builder${round ? ` · round ${round}` : ""}${l.includes("fresh") ? " (fresh session)" : ""}` };
   if (l.startsWith("saboteur")) return { step: roleKey("saboteur"), who: "Bug Planter" };
@@ -319,24 +332,35 @@ function collect(id: string) {
   const mainRounds = roundRows(run.rounds);
   const shippedMain = mainRounds.find((r) => r.round === state.best_round);
   const stageState = (done: boolean, running: boolean, live: boolean) => (done ? "done" : running ? (live ? "running" : "stopped") : "waiting");
+  const mainReview = safeJson(path.join(run.dir, "review", "review.json"));
+  const planningDone = !!split && (!!state.plan_approved || ml.rounds > 0 || buildDone);
+  const buildingDone = buildDone || !!mainReview || ["review", "held"].includes(state.stage);
+  // Which board column an item is in: the first stage not yet done. A held review waits in Review; other failures are closed.
+  const columnOf = (stages: { name: string; state: string }[]) => {
+    const s = stages.find((x) => x.state !== "done" && x.state !== "skipped");
+    return !s ? "Done" : s.state === "failed" && s.name !== "Review" ? "Done" : s.name;
+  };
   const workItems: any[] = [
     {
       id: "BUILD",
       kind: "First Build",
       title: firstSentenceOf(fs.readFileSync(run.seed, "utf8")),
       request: fs.readFileSync(run.seed, "utf8").trim(),
-      status: buildDone ? "shipped" : working && ctx.key === "build" ? "in_progress" : tfiles.length ? "stopped" : "queued",
+      status: buildDone ? "shipped" : state.stage === "held" ? "held" : working && ctx.key === "build" ? "in_progress" : tfiles.length ? "stopped" : "queued",
       version: buildDone ? 1 : null,
       startedAt: mtime(run.seed),
       endedAt: buildDone ? mtime(path.join(run.versions, "v1")) || mtime(run.final) : null,
       stages: [
-        { name: "Requirements", state: stageState(confirmed, tfiles.length > 0, working), detail: spec ? `${spec.requirements?.length ?? 0} requirements` : "" },
-        { name: "Checks", state: stageState(!!split, confirmed, working), detail: split ? `${inUse.length} written` : "" },
-        { name: "Build", state: stageState(buildDone || ml.built, !!split && ml.rounds > 0, mainLive), detail: ml.rounds ? `Round ${ml.rounds}` : "" },
-        { name: "Test", state: stageState(buildDone, ml.rounds > 0 && ml.built, mainLive), detail: shippedMain ? `${shippedMain.passed} of ${shippedMain.total} pass` : "" },
-        { name: "Ship", state: buildDone ? "done" : "waiting", detail: buildDone ? "Version 1" : "" },
+        { name: "Intake", state: "done", detail: state.intake?.from && state.intake.from !== "typed" ? state.intake.from : "Typed request" },
+        { name: "Triage", state: stageState(confirmed, tfiles.length > 0, working), detail: spec ? `${spec.requirements?.length ?? 0} requirements${answers.length ? ` · ${answers.length} answered` : ""}` : "" },
+        { name: "Planning", state: stageState(planningDone, confirmed, working), detail: split ? `${inUse.length} checks${state.plan_approved ? " · plan approved" : ""}` : "" },
+        { name: "Building", state: stageState(buildingDone, planningDone, mainLive), detail: shippedMain ? `${shippedMain.passed} of ${shippedMain.total} pass` : ml.rounds ? `Round ${ml.rounds} of ${cfg.maxRounds}` : "" },
+        { name: "Review", state: mainReview?.decision === "held" ? "failed" : buildDone && !mainReview ? "skipped" : stageState(mainReview?.decision === "ship", state.stage === "review", working), detail: mainReview ? `${mainReview.findings?.length ?? 0} findings${mainReview.fix ? (mainReview.fix.kept ? " · fixed" : " · fix not kept") : ""}${mainReview.decision === "held" ? " · held" : ""}` : state.stage === "review" ? "Reading the code" : "" },
+        { name: "Done", state: buildDone ? "done" : "waiting", detail: buildDone ? "Version 1" : "" },
       ],
       checks: shippedMain ? { passed: shippedMain.passed, total: shippedMain.total } : null,
+      plan: planView(safeJson(path.join(run.dir, "plan", "plan.json")), state.plan_approved ?? null),
+      review: reviewView(mainReview),
       decisions: answers,
       change: null,
       rounds: mainRounds,
@@ -349,7 +373,8 @@ function collect(id: string) {
     const dir = path.join(run.tickets, tid, "rounds");
     const tl = loopStage(dir, live);
     const o = t.outcome ?? {};
-    const closed = ["shipped", "failed", "not_reproduced", "rejected"].includes(t.status);
+    const closed = ["shipped", "failed", "not_reproduced", "rejected", "held"].includes(t.status);
+    const tReview = safeJson(path.join(run.tickets, tid, "review", "review.json"));
     const added = ts.scenarios?.added ?? [];
     const kind = ts.delta?.kind === "bug" ? "Bug Report" : ts.delta?.kind === "nothing" ? "Request" : "Change";
     const skipped = (cond: boolean) => (cond ? "skipped" : null);
@@ -363,13 +388,15 @@ function collect(id: string) {
       startedAt: Date.parse(t.filed_at) || 0,
       endedAt: o.closed_at ? Date.parse(o.closed_at) : null,
       stages: [
-        { name: "Understand", state: stageState(!!ts.delta, t.status === "in_progress", live), detail: ts.delta ? kind : "" },
-        { name: "Checks", state: skipped(ts.delta?.kind === "nothing") ?? stageState(!!ts.scenarios, !!ts.delta, live), detail: ts.scenarios ? `${added.length} new` : "" },
-        { name: "Before", state: skipped(ts.delta?.kind === "nothing" || (!!ts.scenarios && !added.length)) ?? stageState(!!ts.before, !!ts.scenarios, live), detail: ts.before ? `${ts.before.failed.length} of ${added.length} fail` : "" },
-        { name: "Build", state: skipped(closed && !tl.rounds) ?? stageState(tl.built || (closed && tl.rounds > 0), tl.rounds > 0, live), detail: tl.rounds ? `Round ${tl.rounds}` : "" },
-        { name: "Test", state: skipped(closed && !tl.rounds) ?? stageState(closed && tl.tested, tl.built, live), detail: o.earlier_checks_rerun != null ? `${o.earlier_still_passing + o.new_passing} of ${o.earlier_checks_rerun + o.new_checks} pass` : "" },
-        { name: "Ship", state: t.status === "shipped" ? "done" : closed ? "failed" : "waiting", detail: t.status === "shipped" ? `Version ${o.version}` : closed ? (t.status === "rejected" ? "Nothing to build" : t.status === "not_reproduced" ? "Not reproduced" : "Not shipped") : "" },
+        { name: "Intake", state: "done", detail: "Filed" },
+        { name: "Triage", state: stageState(!!ts.delta, t.status === "in_progress", live), detail: ts.delta ? kind : "" },
+        { name: "Planning", state: skipped(ts.delta?.kind === "nothing") ?? stageState(!!ts.scenarios && (!added.length || !!ts.before || closed), !!ts.delta, live), detail: ts.scenarios ? `${added.length} new checks${ts.before ? ` · ${ts.before.failed.length} fail before` : ""}` : "" },
+        { name: "Building", state: skipped(closed && !tl.rounds) ?? stageState(closed ? tl.rounds > 0 : exists(path.join(run.tickets, tid, "review")), tl.rounds > 0, live), detail: o.earlier_checks_rerun != null ? `${o.earlier_still_passing + o.new_passing} of ${o.earlier_checks_rerun + o.new_checks} pass` : tl.rounds ? `Round ${tl.rounds}` : "" },
+        { name: "Review", state: tReview?.decision === "held" ? "failed" : tReview?.decision === "ship" ? "done" : closed ? "skipped" : stageState(false, exists(path.join(run.tickets, tid, "review")), live), detail: tReview ? `${tReview.findings?.length ?? 0} findings${tReview.decision === "held" ? " · held" : ""}` : "" },
+        { name: "Done", state: t.status === "shipped" ? "done" : closed ? "failed" : "waiting", detail: t.status === "shipped" ? `Version ${o.version}` : closed ? (t.status === "rejected" ? "Nothing to build" : t.status === "not_reproduced" ? "Not reproduced" : t.status === "held" ? "Held at review" : "Not shipped") : "" },
       ],
+      plan: null,
+      review: reviewView(tReview),
       checks: o.new_checks != null ? { newPassed: o.new_passing, newTotal: o.new_checks, failedBefore: o.failed_before_the_change, earlierPassed: o.earlier_still_passing, earlierTotal: o.earlier_checks_rerun } : null,
       decisions: ts.delta?.answers ?? [],
       change: ts.delta ? { kind: ts.delta.kind, summary: ts.delta.summary, reason: ts.delta.reason ?? null, added: ts.delta.added ?? [], changed: ts.delta.changed ?? [], removed: ts.delta.removed ?? [], bugOf: ts.delta.bug_of ?? [] } : null,
@@ -378,6 +405,7 @@ function collect(id: string) {
       evidence: rel(run, path.join(run.tickets, tid, "evidence.html")),
     });
   }
+  for (const w of workItems) w.column = columnOf(w.stages);
   const current = workItems.find((w) => w.status === "in_progress") ?? workItems.find((w) => w.status === "stopped") ?? null;
 
   // ---- What needs the owner: the factory's "waiting on you" list ----
@@ -387,6 +415,8 @@ function collect(id: string) {
   const failing = lastRoundOver ? checks.filter((c) => c.verdict === "fail") : [];
   if (spec && !confirmed && !working && now() - lastActivity < 30 * 60_000)
     needs.push({ tone: "blue", title: "Questions are waiting for you", detail: "The factory asked about what your idea leaves open. Answer them in the terminal where the run started.", action: null });
+  if (state.stage === "held")
+    needs.push({ tone: "amber", title: "Version 1 is waiting for your decision", detail: `You held it at review${state.held ? `: “${state.held}”` : ""}. Resume to decide again.`, action: { command: `bin/factory resume ${id}` } });
   if (current?.status === "stopped")
     needs.push({ tone: "amber", title: `${current.id === "BUILD" ? "The build" : current.id} stopped before it finished`, detail: "Nothing is running. Resume it to carry on from the last finished step.", action: { command: current.id === "BUILD" ? `bin/factory resume ${id}` : `bin/factory work ${id}` } });
   if (failing.length)

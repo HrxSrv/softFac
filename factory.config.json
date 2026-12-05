@@ -1,11 +1,13 @@
 {
   "models": {
     "default": "claude-opus-5-5",
-    "step1_find_gaps": null,
-    "step1_write_requirements": null,
-    "step2_write_scenarios": null,
-    "step3_build_and_fix": null,
-    "step3_test_in_browser": null,
+    "triage_find_gaps": null,
+    "triage_write_requirements": null,
+    "planning_write_checks": null,
+    "planning_write_plan": null,
+    "building_build_and_fix": null,
+    "building_test_in_browser": null,
+    "review_read_code": null,
     "extra_plant_bugs": null
   },
   "heldBackPerRequirement": 0,
@@ -23,7 +25,8 @@
   },
   "timeoutMinutes": {
     "default": 10,
-    "step3_build_and_fix": 60,
-    "step3_test_in_browser": 10
+    "building_build_and_fix": 60,
+    "building_test_in_browser": 10,
+    "review_read_code": 15
   }
 }

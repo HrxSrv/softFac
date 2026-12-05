@@ -25,7 +25,9 @@ export function report(run: Run) {
     const f = path.join(run.rounds, String(r), "summary.json");
     if (exists(f)) rounds.push(readJson(f));
   }
-  const best = rounds.find((r) => r.round === state.best_round) ?? rounds[rounds.length - 1];
+  const built = rounds.find((r) => r.round === state.best_round) ?? rounds[rounds.length - 1];
+  const rv = exists(path.join(run.dir, "review", "review.json")) ? readJson(path.join(run.dir, "review", "review.json")) : null;
+  const best: Summary | undefined = rv?.decision === "ship" ? rv.summary : built; // what shipped, after any review fix
   const o: string[] = [];
   const p = (s = "") => o.push(s);
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "n/a");
@@ -36,11 +38,16 @@ export function report(run: Run) {
   p();
   if (best) {
     const done = best.must_met === best.must_total && best.build_ok;
-    p(`**Result: ${done ? "every \"must\" requirement is met" : `${best.must_met} of ${best.must_total} "must" requirements are met`}; ${best.passed} of ${best.total} scenarios pass (round ${best.round} shipped).**`);
+    const shippedHow = !state.done ? (state.stage === "held" ? "held at review, not shipped" : "not shipped yet") : rv?.fix?.kept ? `round ${state.best_round} with the review fix shipped` : `round ${state.best_round} shipped`;
+    p(`**Result: ${done ? "every \"must\" requirement is met" : `${best.must_met} of ${best.must_total} "must" requirements are met`}; ${best.passed} of ${best.total} checks pass (${shippedHow}).**`);
+    const worked = sc.all.filter((s) => /^worked example/i.test(s.title));
+    if (worked.length) p(`\n**Acceptance: ${worked.filter((s) => best.scenarios[s.id]?.verdict === "pass").length} of ${worked.length} worked examples from the request give the same result.**`);
     p();
   }
+  p(`Stages: Intake → Triage → Planning → Building → Review → Done. People decided at Triage (${spec.confirmed_by === "human" ? "the owner" : spec.confirmed_by}), Planning (${state.plan_approved ?? "no plan step in this run"}) and Review (${rv ? rv.by : "no review step in this run"}).`);
+  p();
 
-  p("## 1. Requirements");
+  p("## Triage: requirements");
   const st = spec.stats ?? {};
   p(`- ${st.open_decisions_found ?? "?"} open decisions found by 4 gap-finders`);
   p(`- ${st.questions_asked ?? 0} questions put to the owner, ${st.answered_in_own_words ?? 0} answered in their own words`);
@@ -52,16 +59,19 @@ export function report(run: Run) {
   for (const r of spec.requirements) p(`| ${r.id} | ${r.priority} | ${r.origin} | ${r.statement.replaceAll("|", "\\|")} |`);
   p();
 
-  p("## 2. Scenarios");
+  p("## Planning: checks and plan");
   const kinds = (k: string) => sc.all.filter((s) => s.kind === k).length;
   const scripted = sc.all.flatMap((s) => s.expect).filter((e) => e.type !== "judged").length;
   const total = sc.all.flatMap((s) => s.expect).length;
   p(`- ${sc.all.length} scenarios written before any code: ${kinds("happy")} happy, ${kinds("edge")} edge, ${kinds("negative")} negative`);
   if (sc.hiddenIds.length) p(`- ${sc.hiddenIds.length} held back from the builder, one per requirement, picked by a script (seed ${split.seed})`);
   p(`- ${total} expectations: ${scripted} decided by a script from the recorded page, ${total - scripted} judged by the tester with quoted proof`);
+  const workedN = sc.all.filter((s) => /^worked example/i.test(s.title)).length;
+  if (workedN) p(`- ${workedN} of the checks are the worked examples from the request (acceptance checks)`);
+  if (exists(path.join(run.dir, "plan", "plan.md"))) p(`- Plan: [plan/plan.md](plan/plan.md), approved by ${state.plan_approved ?? "nobody yet"}`);
   p();
 
-  p("## 3. Build, test, fix");
+  p("## Building: build, test, fix");
   p("| Round | Builder | Scenarios passing | \"Must\" requirements met | Could not be judged | Passed only on re-run |");
   p("|---|---|---|---|---|---|");
   for (const r of rounds) {
@@ -87,6 +97,22 @@ export function report(run: Run) {
       for (const [id, x] of left) p(`- ${x.verdict === "fail" ? "Fails" : "Could not be judged"}: ${id} ${x.title} (requirement ${x.requirement})`);
       p();
     }
+  }
+
+  if (rv) {
+    p("## Review: a second reader, then a person");
+    p(`- ${rv.review_summary}`);
+    const blocking = rv.findings.filter((f: any) => f.severity === "blocking");
+    p(`- ${rv.findings.length} finding(s): ${blocking.length} blocking, ${rv.findings.length - blocking.length} advice`);
+    if (rv.fix) p(`- Blocking findings sent back to the builder (${rv.fix.attempted.join(", ")}); every check re-run: ${rv.fix.after}. Fix ${rv.fix.kept ? "kept" : `thrown away: ${rv.fix.why}`}.`);
+    p(`- Decision: ${rv.decision === "ship" ? "ship" : `held (${rv.reason})`}, by ${rv.by}`);
+    if (rv.findings.length) {
+      p();
+      p("| Id | Severity | Where | Problem | Fix |");
+      p("|---|---|---|---|---|");
+      for (const f of rv.findings) p(`| ${f.id} | ${f.severity} | ${f.file}${f.line ? `:${f.line}` : ""} | ${String(f.problem).replaceAll("|", "\\|")} | ${String(f.fix).replaceAll("|", "\\|")} |`);
+    }
+    p();
   }
 
   const tdir = path.join(run.dir, "tickets");

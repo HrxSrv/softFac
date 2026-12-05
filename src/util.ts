@@ -7,7 +7,7 @@ import YAML from "yaml";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, "factory.config.json"), "utf8"));
-// One-off override without editing the config, e.g. SOFTFAC_MODELS='{"builder":"claude-haiku-5-5"}'
+// One-off override without editing the config, e.g. SOFTFAC_MODELS='{"building_build_and_fix":"claude-haiku-5-5"}'
 if (process.env.SOFTFAC_MODELS) Object.assign(cfg.models, JSON.parse(process.env.SOFTFAC_MODELS));
 // Two runs on one machine need different ports: SOFTFAC_PORT_OFFSET=100 shifts every port by 100.
 for (const k of Object.keys(cfg.ports)) cfg.ports[k] += Number(process.env.SOFTFAC_PORT_OFFSET ?? 0);
@@ -22,13 +22,19 @@ export const templateDir = () => path.join(ROOT, stack === "static" ? "template-
 // Each agent role is named in the config by the step it works in. The short names on the left are used in the code;
 // they are also accepted in the config and in SOFTFAC_MODELS.
 export const ROLE_KEYS: Record<string, string> = {
-  gap: "step1_find_gaps", // the four reviewers that find what the idea leaves undecided
-  spec: "step1_write_requirements", // drafts the requirements and the questions for the owner
-  scenario: "step2_write_scenarios", // writes the checks before any code exists
-  builder: "step3_build_and_fix", // builds the app and fixes failures; also the solo builder in `baseline`
-  tester: "step3_test_in_browser", // runs one scenario in a browser and judges it
+  gap: "triage_find_gaps", // the four reviewers that find what the request leaves undecided
+  spec: "triage_write_requirements", // drafts the requirements and the questions for the owner
+  scenario: "planning_write_checks", // writes the checks before any code exists
+  planner: "planning_write_plan", // proposes the screens and the exact rules for the owner to approve
+  builder: "building_build_and_fix", // builds the app and fixes failures; also the solo builder in `baseline`
+  tester: "building_test_in_browser", // runs one check in a browser and judges it
+  reviewer: "review_read_code", // reads the finished code for security and logic faults, in its own session
   saboteur: "extra_plant_bugs", // plants bugs for `plant`, the tester check
 };
+// Names used before the stages were renamed after Mastra's (intake, triage, planning, building, review, done).
+const OLD_KEYS: Record<string, string> = { step1_find_gaps: "gap", step1_write_requirements: "spec", step2_write_scenarios: "scenario", step3_build_and_fix: "builder", step3_test_in_browser: "tester" };
+for (const table of [cfg.models, cfg.timeoutMinutes])
+  for (const [old, role] of Object.entries(OLD_KEYS)) if (table[old] != null && table[ROLE_KEYS[role]] == null) table[ROLE_KEYS[role]] = table[old];
 export const roleKey = (role: string) => ROLE_KEYS[role] ?? role;
 export const modelFor = (role: string): string => cfg.models[roleKey(role)] ?? cfg.models[role] ?? cfg.models.default;
 export const exists = (p: string) => fs.existsSync(p);

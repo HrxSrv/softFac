@@ -10,13 +10,14 @@ import { flushSpend, report } from "./report.ts";
 import { requirementsStep } from "./step1.ts";
 import { scenariosStep } from "./step2.ts";
 import { buildLoop } from "./step3.ts";
+import { planStep } from "./plan.ts";
 import { fileTicket, listTickets, workQueue } from "./ticket.ts";
 import { ROOT, exists, loadState, log, read, runPaths, saveState, setStack, write } from "./util.ts";
 
-const USAGE = `softFac: a software factory
+const USAGE = `softFac: a software factory. Stages: Intake, Triage, Planning, Building, Review, Done
 
   factory new "<your idea in your own words>" [--id name] [--baseline] [--stack static]
-  factory new --from idea.txt [--id name]
+  factory new --from spec.md [--id name]   a spec handed over in the format of docs/intake.md
   factory resume <id>            continue a run from where it stopped
 
   factory ticket <id> "<a change you want, or a bug you found>" [--work]
@@ -32,7 +33,7 @@ const USAGE = `softFac: a software factory
 Options for new, resume and work:
   --answers <file>   take the owner's answers from a file, one per line (an empty line accepts what is proposed)
   --yes              accept every proposal without asking (for rehearsals; the report says no person confirmed)
-  --stop-after <n>   stop after step 1 or 2
+  --stop-after <s>   stop after triage or planning (1 or 2 also work)
   --stack static     build plain HTML, JS and CSS files instead of a Vite + React app (new only)`;
 
 function flags(argv: string[]) {
@@ -54,10 +55,13 @@ async function pipeline(id: string, opt: Record<string, string | true>) {
   useStackOf(run);
   log(`Run ${id}   (${path.relative(process.cwd(), run.dir) || "."})`);
   try {
+    stage(run, "triage");
     const spec = await requirementsStep(run);
-    if (opt["stop-after"] === "1") return report1(run);
+    if (opt["stop-after"] === "1" || opt["stop-after"] === "triage") return report1(run);
+    stage(run, "planning");
     const sc = await scenariosStep(run, spec);
-    if (opt["stop-after"] === "2") return report1(run);
+    await planStep(run, spec, sc);
+    if (opt["stop-after"] === "2" || opt["stop-after"] === "planning") return report1(run);
     await buildLoop(run, spec, sc);
     if (opt.baseline === true) await baseline(run);
     report(run);
@@ -65,6 +69,10 @@ async function pipeline(id: string, opt: Record<string, string | true>) {
   } finally {
     flushSpend(run); // keep the cost record even when a step stops early
   }
+}
+function stage(run: ReturnType<typeof runPaths>, name: string) {
+  const st = loadState(run);
+  if (st.stage !== "done") saveState(run, { ...st, stage: name });
 }
 function useStackOf(run: ReturnType<typeof runPaths>) {
   setStack(loadState(run).stack === "static" ? "static" : "vite");
@@ -88,7 +96,8 @@ async function main() {
     const run = runPaths(id);
     if (exists(run.seed)) throw new Error(`Run ${id} already exists. Use: factory resume ${id}`);
     write(run.seed, seed.trim() + "\n"); // kept exactly as typed; every later agent reads these words, not a summary
-    saveState(run, { ...loadState(run), stack: opt.stack === "static" ? "static" : "vite" });
+    saveState(run, { ...loadState(run), stack: opt.stack === "static" ? "static" : "vite", stage: "intake", intake: { from: typeof opt.from === "string" ? path.basename(opt.from) : "typed", at: new Date().toISOString() } });
+    log(`\nIntake  Work item ${id} from ${typeof opt.from === "string" ? path.basename(opt.from) : "the typed request"}: ${seed.trim().split("\n").find((l) => l.trim() && !l.startsWith("#"))?.slice(0, 100) ?? ""}`);
     await pipeline(id, opt);
   } else if (["resume", "baseline", "plant", "report", "ticket", "work", "tickets"].includes(cmd)) {
     const id = pos[0];

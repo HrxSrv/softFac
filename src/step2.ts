@@ -141,10 +141,10 @@ export async function scenariosStep(run: Run, spec: Spec): Promise<Loaded> {
   const splitFile = path.join(run.scenarios, "split.json");
   if (exists(splitFile)) {
     const l = loadScenarios(run);
-    log(`\nStep 2  Scenarios\n  ${l.all.length} scenarios already written${l.hidden.length ? `, ${l.hidden.length} hidden from the builder` : ""}`);
+    log(`\nPlanning  Checks and plan\n  ${l.all.length} scenarios already written${l.hidden.length ? `, ${l.hidden.length} hidden from the builder` : ""}`);
     return l;
   }
-  log("\nStep 2  Scenarios");
+  log("\nPlanning  Checks written before any code, then a plan for you to approve");
   const base = { cwd: run.scenarios, transcripts: run.transcripts, role: "scenario" };
   const vars = () => ({
     seed: read(run.seed), // the owner's words, passed on verbatim

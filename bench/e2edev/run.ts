@@ -109,7 +109,7 @@ async function one(project: string) {
       configureIo(null, true); // no person in a benchmark: scenario titles are accepted as written
       const spec = readYaml(run.req) as Spec;
       const sc = await scenariosStep(run, spec);
-      const { summaries, best } = await buildLoop(run, spec, sc);
+      const { summaries, best } = await buildLoop(run, spec, sc, { review: false }); // the benchmark measures build and test; no plan or review gates
       const problem = exportApp(run.final, path.join(outDir, "factory", project));
       const st = loadState(run);
       m.factory = {

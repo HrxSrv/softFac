@@ -116,8 +116,12 @@ export function evidenceForRun(run: Run): string | null {
   const spec = readYaml(exists(snap) ? snap : run.req); // the requirements as they were for this build
   const rounds: Summary[] = [];
   for (let r = 1; exists(path.join(run.rounds, String(r), "summary.json")); r++) rounds.push(readJson(path.join(run.rounds, String(r), "summary.json")));
-  const best = rounds.find((r) => r.round === state.best_round) ?? rounds[rounds.length - 1];
-  const resFile = path.join(run.rounds, String(best.round), "results.json");
+  const built = rounds.find((r) => r.round === state.best_round) ?? rounds[rounds.length - 1];
+  const rvFile = path.join(run.dir, "review", "review.json");
+  const rv = exists(rvFile) ? readJson(rvFile) : null;
+  const fixed = rv?.decision === "ship" && rv.fix?.kept; // the review fix shipped: show its re-test, not the round's
+  const best: Summary = fixed ? rv.summary : built;
+  const resFile = fixed ? path.join(run.dir, "review", "retest", "results.json") : path.join(run.rounds, String(built.round), "results.json");
   const results: Record<string, ScenarioResult> = exists(resFile) ? readJson(resFile) : {};
   const ids = Object.keys(best.scenarios);
   const scs = ids.map((id) => findScenario(run, id)).filter(Boolean) as Scenario[];
@@ -142,16 +146,28 @@ export function evidenceForRun(run: Run): string | null {
     .map((r: any) => `<tr><td>${h(r.id)}</td><td>${h(r.priority)}</td><td>${r.origin === "human" ? "the owner" : "assumed"}</td><td>${h(r.statement)}</td></tr>`)
     .join("");
 
+  const worked = scs.filter((x) => /^worked example/i.test(x.title));
+  const workedPass = worked.filter((x) => best.scenarios[x.id]?.verdict === "pass").length;
+  const planFile = path.join(run.dir, "plan", "plan.json");
+  const plan = exists(planFile) ? readJson(planFile) : null;
+  const planHtml = plan
+    ? `<p class="muted">Approved by ${h(state.plan_approved ?? "nobody")} before any code was written.</p><p>${h(plan.deliverable)}</p><table><thead><tr><th>Screen</th><th>Shows</th><th>The user can</th></tr></thead><tbody>${plan.screens.map((x: any) => `<tr><td>${h(x.name)}</td><td>${h(x.shows)}</td><td>${h(x.user_can)}</td></tr>`).join("")}</tbody></table>${plan.rules.length ? `<table><thead><tr><th>Requirement</th><th>Rule, exactly</th></tr></thead><tbody>${plan.rules.map((x: any) => `<tr><td>${h(x.requirement)}</td><td>${h(x.logic)}</td></tr>`).join("")}</tbody></table>` : ""}`
+    : `<p class="muted">This run had no plan step.</p>`;
+  const reviewHtml = rv
+    ? `<p>${h(rv.review_summary)}</p>${rv.findings.length ? `<table><thead><tr><th>Id</th><th>Severity</th><th>Where</th><th>Problem</th><th>Fix</th></tr></thead><tbody>${rv.findings.map((f: any) => `<tr><td>${h(f.id)}</td><td><span class="badge ${f.severity === "blocking" ? "fail" : "none"}">${h(f.severity)}</span></td><td>${h(f.file)}${f.line ? `:${h(f.line)}` : ""}</td><td>${h(f.problem)}</td><td>${h(f.fix)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">No findings.</p>`}${rv.fix ? `<p>Blocking findings went back to the builder; every check was run again: ${h(rv.fix.after)}. The fix was ${rv.fix.kept ? "kept" : `thrown away (${h(rv.fix.why)})`}.</p>` : ""}<p><strong>Decision: ${rv.decision === "ship" ? "ship" : `held (${h(rv.reason)})`}</strong>, by ${h(rv.by)}.</p>`
+    : `<p class="muted">This run had no review step.</p>`;
   const body = `<p class="eyebrow">softFac evidence · ${h(run.id)} · version 1 · first build</p>
 <h1>${h(headline)}</h1>
 ${rest ? `<p class="lede">${h(rest)}</p>` : ""}
 <div class="result ${done ? "ok" : "bad"}">${done ? "Shipped: every “must” requirement is met and no check fails." : `Shipped with open items: ${best.must_met} of ${best.must_total} “must” requirements met, ${best.failed} check(s) failing.`}</div>
-<div class="tiles">${tile(`${best.passed} of ${best.total}`, "checks pass", best.failed ? "bad" : "ok")}${tile(`${best.must_met} of ${best.must_total}`, "“must” requirements met", best.must_met === best.must_total ? "ok" : "bad")}${tile(String(rounds.length), rounds.length === 1 ? "round: built right first time" : "rounds of build, test, fix")}${tile(`${scripted} + ${exp.length - scripted}`, "expectations decided by script + by tester with proof")}</div>
-<h2>1. What was asked</h2><blockquote>${h(read(run.seed).trim())}</blockquote>
-<h2>2. What the owner decided</h2>${answersTable(answers, spec.confirmed_by)}
-<h2>3. The requirements that were confirmed</h2><table><thead><tr><th>Id</th><th>Priority</th><th>Decided by</th><th>Requirement</th></tr></thead><tbody>${reqRows}</tbody></table>
-<h2>4. What was checked</h2><p class="muted">${scs.length} checks, all written before any code existed. Open one to see the steps and the recorded page.</p>${groups}
-<h2>5. How it got there</h2>${roundsTable(rounds, state, state.best_round)}`;
+<div class="tiles">${tile(`${best.passed} of ${best.total}`, "checks pass", best.failed ? "bad" : "ok")}${tile(`${best.must_met} of ${best.must_total}`, "“must” requirements met", best.must_met === best.must_total ? "ok" : "bad")}${worked.length ? tile(`${workedPass} of ${worked.length}`, "worked examples from the request give the same result", workedPass === worked.length ? "ok" : "bad") : ""}${tile(String(rounds.length), rounds.length === 1 ? "round: built right first time" : "rounds of build, test, fix")}${tile(`${scripted} + ${exp.length - scripted}`, "expectations decided by script + by tester with proof")}</div>
+<h2>Intake: what was asked</h2><blockquote>${h(read(run.seed).trim())}</blockquote>
+<h2>Triage: what the owner decided</h2>${answersTable(answers, spec.confirmed_by)}
+<h3>The requirements that were confirmed</h3><table><thead><tr><th>Id</th><th>Priority</th><th>Decided by</th><th>Requirement</th></tr></thead><tbody>${reqRows}</tbody></table>
+<h2>Planning: the plan</h2>${planHtml}
+<h2>Building: what was checked</h2><p class="muted">${scs.length} checks, all written before any code existed${worked.length ? `; ${worked.length} are the worked examples from the request` : ""}. Open one to see the steps and the recorded page.</p>${groups}
+<h3>How it got there</h3>${roundsTable(rounds, state, state.best_round)}
+<h2>Review: a second reader, then a person</h2>${reviewHtml}`;
   const file = path.join(run.dir, "evidence.html");
   write(file, page(`${run.id}: evidence`, body));
   log(`Evidence page written to ${path.relative(process.cwd(), file)}`);
