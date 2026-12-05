@@ -153,7 +153,13 @@ async function decide(r: ReviewIn, out: string, snapshot: string, summary: Summa
   log(`\n  Ready to ship ${r.what}: ${line(summary)}`);
   if (blocking.length) log(`  Blocking findings: ${fix?.kept ? "fixed and every check re-run" : "NOT fixed"}`);
   if (open.length) log(`  Open findings: ${open.map((f) => f.id).join(", ")}`);
-  const a = await ask(`\n  Ship ${r.what}? Press Enter to ship, or type why not:`);
+  let a = await ask(`\n  Ship ${r.what}? Press Enter to ship, or type why not:`);
+  // With nobody deciding, the factory ships only a clean result: no failing check, no unmet must requirement,
+  // no blocking finding left open. Anything else waits for a person.
+  if (a.by === "auto") {
+    const why = !summary.build_ok ? "the build fails" : summary.failed ? `${summary.failed} check(s) fail` : summary.must_met < summary.must_total ? `${summary.must_total - summary.must_met} must requirement(s) not met` : blocking.length && !fix?.kept ? `${blocking.length} blocking finding(s) not fixed` : null;
+    if (why) a = { ...a, text: `automatic gate: ${why}` };
+  }
   const held = !!a.text && !/^(y|yes|ship|ok)$/i.test(a.text);
   const by = a.by === "human" ? "the owner" : a.by === "auto" ? "nobody (accepted automatically with --yes)" : "the owner (answers file)";
   const result: ReviewResult = { decision: held ? "held" : "ship", by, reason: held ? a.text : undefined, snapshot, summary, review_summary: review.summary, findings: review.findings, fix, at: new Date().toISOString() };

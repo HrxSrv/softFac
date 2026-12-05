@@ -1,0 +1,9 @@
+
+This app ships as a widget: one self-contained file shown in a small panel inside another app, in a locked-down frame. These rules come on top of the ones above, and win where they differ:
+- Size: design for a panel {{widget_width}} px wide and about {{widget_height}} px tall. It must work from 320 px to 480 px wide with no sideways scrolling. One column. The page may grow downward; the host fits the panel to the content.
+- No page chrome: no site header, navigation, footer or marketing text. Start with the app's name as a small heading (`w-title`) and one line saying what it does (`w-sub`), then the working parts.
+- The frame refuses these, so do not use them: network requests of any kind; outside scripts, styles, fonts or images (use inline SVG or CSS); localStorage, sessionStorage, cookies and IndexedDB (touching them throws an error here, so keep data in memory only); eval; alert, confirm and prompt; new windows; links that leave the app.
+- One bundle: no lazy loading, no dynamic `import()`, no web workers, no image or font files.
+- A Copy button must work without clipboard permission: put the text in a textarea, select it and call `document.execCommand("copy")`; show "Copied" when it worked, and if it did not, leave the text selected and show "Press ⌘C to copy".
+- Look: `src/index.css` is a small design kit matched to the host app. Use its classes (`w-card`, `w-field`, `w-label`, `w-input`, `w-select`, `w-textarea`, `w-choice`, `w-button`, `w-actions`, `w-grid`, `w-row`, `w-badge ok|bad|warn`, `w-note`, `w-output`, `w-table`) and keep its tokens. Add CSS only for what the kit lacks; no CSS framework, no other colours or fonts.
+- Put the answer the user came for where it is seen without hunting: one `w-row` per rule or result, what was checked on the left and a `w-badge` verdict on the right.

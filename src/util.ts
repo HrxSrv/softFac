@@ -18,6 +18,10 @@ let stack: Stack = "vite";
 export const setStack = (s: Stack) => (stack = s);
 export const getStack = () => stack;
 export const templateDir = () => path.join(ROOT, stack === "static" ? "template-static" : "template");
+// Widget output: the app ships as one self-contained file for a sandboxed iframe in a host app (see src/widget.ts).
+let widget = false;
+export const setWidget = (w: boolean) => (widget = w);
+export const isWidget = () => widget;
 
 // Each agent role is named in the config by the step it works in. The short names on the left are used in the code;
 // they are also accepted in the config and in SOFTFAC_MODELS.
@@ -54,7 +58,9 @@ export const log = (msg = "") => console.log(msg);
 export function prompt(name: string, vars: Record<string, string | number> = {}): string {
   let t = read(path.join(ROOT, "prompts", `${name}.md`));
   const all: Record<string, string | number> = {
-    stack_rules: read(path.join(ROOT, "prompts", stack === "static" ? "_stack-rules-static.md" : "_stack-rules.md")),
+    stack_rules: read(path.join(ROOT, "prompts", stack === "static" ? "_stack-rules-static.md" : "_stack-rules.md")) + (widget ? read(path.join(ROOT, "prompts", "_stack-rules-widget.md")) : ""),
+    widget_width: cfg.widget?.size?.width ?? 400,
+    widget_height: cfg.widget?.size?.height ?? 640,
     pw_help: read(path.join(ROOT, "prompts", "_pw-help.md")),
     ...vars,
   };

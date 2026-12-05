@@ -5,7 +5,8 @@ import path from "node:path";
 import { runAgent } from "./agent.ts";
 import type { AgentResult } from "./agent.ts";
 import { buildApp, freePort, installDeps, serve, sh } from "./app.ts";
-import { ROOT, cfg, copyDir, exists, loadState, log, prompt, read, readJson, saveState, templateDir, toYaml, write, writeJson, writeYaml } from "./util.ts";
+import { ROOT, cfg, copyDir, exists, getStack, isWidget, loadState, log, prompt, read, readJson, saveState, templateDir, toYaml, write, writeJson, writeYaml } from "./util.ts";
+import { keepWidget, packWidget, serveWidget } from "./widget.ts";
 import type { Run } from "./util.ts";
 import type { Spec } from "./step1.ts";
 import type { Loaded, Scenario } from "./step2.ts";
@@ -21,6 +22,7 @@ export const BUILDER_ALLOWED = ["Bash", "Read", "Edit", "Write", "Glob", "Grep"]
 export async function newWorkspace(dir: string, assets?: string) {
   fs.rmSync(dir, { recursive: true, force: true });
   copyDir(templateDir(), dir);
+  if (isWidget() && getStack() === "vite") copyDir(path.join(ROOT, "template-widget"), dir); // the widget design kit
   if (assets && exists(assets)) copyDir(assets, dir);
   const pkg = readJson(path.join(dir, "package.json"));
   if (!Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).length) return;
@@ -99,7 +101,17 @@ export async function testWorkspace(ctx: Pick<LoopCtx, "run" | "spec" | "hiddenI
     log("  The build failed; nothing could be tested.");
     return summarize(name, ctx.spec, scenarios, ctx.hiddenIds, null, { ok: false, output: b.out }, secs());
   }
-  const app = await serve(ctx.run.workspace, cfg.ports.test);
+  // A widget is tested as the one packed file that ships, in the same locked-down frame the host uses.
+  let app: Awaited<ReturnType<typeof serve>>;
+  if (isWidget()) {
+    const packed = packWidget(ctx.run.workspace);
+    if (packed.notes.length) {
+      log(`  The widget could not be packed into one file: ${packed.notes.join("; ")}`);
+      return summarize(name, ctx.spec, scenarios, ctx.hiddenIds, null, { ok: false, output: `The app built, but it cannot be packed into one self-contained file: ${packed.notes.join("; ")}. A widget must not depend on separate files: inline what it needs.` }, secs());
+    }
+    write(path.join(dir, "widget.html"), packed.html);
+    app = await serveWidget(path.join(dir, "widget.html"), cfg.ports.test);
+  } else app = await serve(ctx.run.workspace, cfg.ports.test);
   if (!app.ok) {
     log("  The app did not start; nothing could be tested.");
     return summarize(name, ctx.spec, scenarios, ctx.hiddenIds, null, { ok: false, output: `The app built but did not start with npm run preview:\n${app.out}` }, secs());
@@ -225,6 +237,7 @@ export function ship(run: Run, snapshot: string, version: number) {
   const v = path.join(run.versions, `v${version}`);
   fs.rmSync(v, { recursive: true, force: true });
   copyDir(snapshot, v);
+  keepWidget(run, snapshot, version); // the packed file that was tested alongside this snapshot, if this is a widget
 }
 
 /** Build a new product from confirmed requirements and scenarios. */

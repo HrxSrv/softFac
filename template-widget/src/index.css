@@ -1,0 +1,80 @@
+/* Widget design kit. Tokens match the host app (shadcn/ui neutral, light). Use these classes; keep the tokens. */
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --border: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --success: oklch(0.527 0.154 150.069);
+  --success-bg: oklch(0.96 0.04 150);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-bg: oklch(0.96 0.03 27);
+  --warning: oklch(0.555 0.163 48.998);
+  --warning-bg: oklch(0.97 0.04 85);
+  --radius: 0.625rem;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--foreground);
+  background: var(--background);
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { padding: 16px; }
+main { display: grid; gap: 14px; max-width: 480px; margin: 0 auto; }
+
+.w-title { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.w-sub { margin: 2px 0 0; color: var(--muted-foreground); font-size: 13px; }
+.w-card { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); }
+.w-card > h2, .w-heading { margin: 0; font-size: 13px; font-weight: 600; }
+
+.w-field { display: grid; gap: 6px; min-width: 0; }
+.w-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.w-label, .w-field > label, legend { font-size: 13px; font-weight: 500; }
+.w-hint { color: var(--muted-foreground); font-size: 12px; }
+.w-input, .w-select, .w-textarea {
+  width: 100%; min-height: 34px; padding: 6px 10px; font: inherit; color: inherit;
+  background: var(--background); border: 1px solid var(--border); border-radius: calc(var(--radius) * 0.8);
+}
+.w-textarea, .w-output { min-height: 120px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
+.w-output { width: 100%; padding: 10px; background: var(--muted); border: 1px solid var(--border); border-radius: calc(var(--radius) * 0.8); }
+.w-input:focus-visible, .w-select:focus-visible, .w-textarea:focus-visible, .w-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.w-input[aria-invalid="true"] { border-color: var(--destructive); }
+fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; min-width: 0; }
+.w-choice { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.w-choice input { margin: 0; accent-color: var(--primary); }
+
+.w-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 6px 12px;
+  font: inherit; font-weight: 500; color: var(--primary-foreground); background: var(--primary);
+  border: 1px solid var(--primary); border-radius: calc(var(--radius) * 0.8); cursor: pointer;
+}
+.w-button.secondary { color: var(--foreground); background: var(--background); border-color: var(--border); }
+.w-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.w-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* One line per rule or result: what was checked on the left, the verdict on the right. */
+.w-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+.w-row:first-child { border-top: 0; padding-top: 0; }
+.w-row:last-child { padding-bottom: 0; }
+.w-row .w-detail { color: var(--muted-foreground); font-size: 12px; }
+.w-badge { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 9999px; font-size: 12px; font-weight: 500; background: var(--muted); color: var(--muted-foreground); }
+.w-badge.ok { background: var(--success-bg); color: var(--success); }
+.w-badge.bad { background: var(--destructive-bg); color: var(--destructive); }
+.w-badge.warn { background: var(--warning-bg); color: var(--warning); }
+.w-note { margin: 0; padding: 8px 10px; border-radius: calc(var(--radius) * 0.8); background: var(--muted); color: var(--muted-foreground); font-size: 13px; }
+.w-note.bad { background: var(--destructive-bg); color: var(--destructive); }
+.w-note.ok { background: var(--success-bg); color: var(--success); }
+
+.w-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.w-table th { text-align: left; font-weight: 500; color: var(--muted-foreground); padding: 6px 8px 6px 0; border-bottom: 1px solid var(--border); }
+.w-table td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--border); }
+.w-table tr:last-child td { border-bottom: 0; }
+.w-table .w-input { min-height: 28px; padding: 3px 6px; }
+details > summary { cursor: pointer; font-size: 13px; font-weight: 500; }
+
+@media (max-width: 359px) { .w-grid { grid-template-columns: 1fr; } }

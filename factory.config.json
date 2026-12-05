@@ -28,5 +28,11 @@
     "building_build_and_fix": 60,
     "building_test_in_browser": 10,
     "review_read_code": 15
+  },
+  "widget": {
+    "size": {
+      "width": 400,
+      "height": 640
+    }
   }
 }

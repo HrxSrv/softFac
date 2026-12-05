@@ -184,7 +184,7 @@ function rel(run: ReturnType<typeof runPaths>, file: string | null) {
   return file && exists(file) ? `/files/${encodeURIComponent(run.id)}/${path.relative(run.dir, file).split(path.sep).map(encodeURIComponent).join("/")}` : null;
 }
 
-function collect(id: string) {
+export function collect(id: string) {
   const run = runPaths(id);
   if (!exists(run.seed)) return null;
   const state = safeJson(run.state) ?? {};

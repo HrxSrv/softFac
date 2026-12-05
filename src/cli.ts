@@ -7,12 +7,11 @@ import { startDashboard } from "./dashboard.ts";
 import { evidenceForRun, evidenceForTicket } from "./evidence.ts";
 import { baseline, plant } from "./extras.ts";
 import { flushSpend, report } from "./report.ts";
-import { requirementsStep } from "./step1.ts";
-import { scenariosStep } from "./step2.ts";
-import { buildLoop } from "./step3.ts";
-import { planStep } from "./plan.ts";
+import { pipeline, useStackOf } from "./pipeline.ts";
+import { runWorker } from "./worker.ts";
 import { fileTicket, listTickets, workQueue } from "./ticket.ts";
-import { ROOT, exists, loadState, log, read, runPaths, saveState, setStack, write } from "./util.ts";
+import { ROOT, exists, loadState, log, read, runPaths, saveState, setStack, setWidget, write } from "./util.ts";
+import { publishWidget } from "./widget.ts";
 
 const USAGE = `softFac: a software factory. Stages: Intake, Triage, Planning, Building, Review, Done
 
@@ -29,12 +28,17 @@ const USAGE = `softFac: a software factory. Stages: Intake, Triage, Planning, Bu
   factory plant <id> [--bugs 5]  plant bugs in the shipped build and count how many the tester catches
   factory report <id>            rewrite the report and the evidence pages
   factory dashboard [--port 4400] open the factory floor: every run, live, in the browser
+  factory worker --url <host> [--token <t>] [--once]
+                                 build for a host app (loompa): take its approved ideas, report each stage,
+                                 hand back a tested widget. See docs/loompa.md
 
 Options for new, resume and work:
   --answers <file>   take the owner's answers from a file, one per line (an empty line accepts what is proposed)
   --yes              accept every proposal without asking (for rehearsals; the report says no person confirmed)
   --stop-after <s>   stop after triage or planning (1 or 2 also work)
-  --stack static     build plain HTML, JS and CSS files instead of a Vite + React app (new only)`;
+  --stack static     build plain HTML, JS and CSS files instead of a Vite + React app (new only)
+  --widget           ship one self-contained file for a sandboxed iframe in a host app, tested at widget size (new only)
+  --name, --description, --source   what the host shows on the widget's card, and where the request came from (new only)`;
 
 function flags(argv: string[]) {
   const pos: string[] = [];
@@ -42,43 +46,10 @@ function flags(argv: string[]) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith("--")) pos.push(a);
-    else if (["yes", "baseline", "work"].includes(a.slice(2))) opt[a.slice(2)] = true;
+    else if (["yes", "baseline", "work", "widget", "once"].includes(a.slice(2))) opt[a.slice(2)] = true;
     else opt[a.slice(2)] = argv[++i];
   }
   return { pos, opt };
-}
-
-async function pipeline(id: string, opt: Record<string, string | true>) {
-  const run = runPaths(id);
-  const answers = typeof opt.answers === "string" ? read(path.resolve(opt.answers)).split("\n") : null;
-  configureIo(answers, opt.yes === true);
-  useStackOf(run);
-  log(`Run ${id}   (${path.relative(process.cwd(), run.dir) || "."})`);
-  try {
-    stage(run, "triage");
-    const spec = await requirementsStep(run);
-    if (opt["stop-after"] === "1" || opt["stop-after"] === "triage") return report1(run);
-    stage(run, "planning");
-    const sc = await scenariosStep(run, spec);
-    await planStep(run, spec, sc);
-    if (opt["stop-after"] === "2" || opt["stop-after"] === "planning") return report1(run);
-    await buildLoop(run, spec, sc);
-    if (opt.baseline === true) await baseline(run);
-    report(run);
-    evidenceForRun(run);
-  } finally {
-    flushSpend(run); // keep the cost record even when a step stops early
-  }
-}
-function stage(run: ReturnType<typeof runPaths>, name: string) {
-  const st = loadState(run);
-  if (st.stage !== "done") saveState(run, { ...st, stage: name });
-}
-function useStackOf(run: ReturnType<typeof runPaths>) {
-  setStack(loadState(run).stack === "static" ? "static" : "vite");
-}
-function report1(run: ReturnType<typeof runPaths>) {
-  log(`\nStopped as asked. Continue with: factory resume ${run.id}`);
 }
 
 async function main() {
@@ -86,6 +57,11 @@ async function main() {
   const { pos, opt } = flags(rest);
   if (cmd === "dashboard") {
     startDashboard(Number(opt.port ?? 4400));
+    return;
+  }
+  if (cmd === "worker") {
+    if (typeof opt.url !== "string") throw new Error("Say which host to build for: factory worker --url https://<host> [--token <token>]");
+    await runWorker({ url: opt.url, token: typeof opt.token === "string" ? opt.token : process.env.FACTORY_TOKEN, once: opt.once === true });
     return;
   }
   if (cmd === "new") {
@@ -96,7 +72,8 @@ async function main() {
     const run = runPaths(id);
     if (exists(run.seed)) throw new Error(`Run ${id} already exists. Use: factory resume ${id}`);
     write(run.seed, seed.trim() + "\n"); // kept exactly as typed; every later agent reads these words, not a summary
-    saveState(run, { ...loadState(run), stack: opt.stack === "static" ? "static" : "vite", stage: "intake", intake: { from: typeof opt.from === "string" ? path.basename(opt.from) : "typed", at: new Date().toISOString() } });
+    const str = (k: string) => (typeof opt[k] === "string" ? (opt[k] as string) : undefined);
+    saveState(run, { ...loadState(run), stack: opt.stack === "static" ? "static" : "vite", widget: opt.widget === true, stage: "intake", intake: { from: typeof opt.from === "string" ? path.basename(opt.from) : "typed", at: new Date().toISOString(), name: str("name"), description: str("description"), source: str("source") } });
     log(`\nIntake  Work item ${id} from ${typeof opt.from === "string" ? path.basename(opt.from) : "the typed request"}: ${seed.trim().split("\n").find((l) => l.trim() && !l.startsWith("#"))?.slice(0, 100) ?? ""}`);
     await pipeline(id, opt);
   } else if (["resume", "baseline", "plant", "report", "ticket", "work", "tickets"].includes(cmd)) {
@@ -130,6 +107,7 @@ async function main() {
           evidenceForRun(run);
           for (const t of listTickets(run)) evidenceForTicket(run, t.id);
         }
+        if (cmd === "work" || cmd === "report" || (cmd === "ticket" && opt.work === true)) await publishWidget(run);
       } finally {
         flushSpend(run);
       }

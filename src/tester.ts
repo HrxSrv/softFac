@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { runAgent } from "./agent.ts";
 import { sh } from "./app.ts";
-import { ROOT, cfg, extractData, log, norm, pool, prompt, read, toYaml, write, writeYaml } from "./util.ts";
+import { ROOT, cfg, extractData, isWidget, log, norm, pool, prompt, read, toYaml, write, writeYaml } from "./util.ts";
+import { setViewport } from "./widget.ts";
 import type { Spec } from "./step1.ts";
 import type { Scenario } from "./step2.ts";
 
@@ -29,6 +30,7 @@ async function runAttempt(ctx: TestCtx, s: Scenario, n: number): Promise<Attempt
   const dir = path.join(ctx.outDir, s.id, `attempt-${n}`);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
+  if (isWidget()) setViewport(dir); // the tester's browser opens at the size the widget is used at
   const session = `t-${ctx.tag}-${s.id}-${n}`.replace(/[^A-Za-z0-9-]/g, "-");
   const url = s.now ? `${ctx.url}/?now=${encodeURIComponent(s.now)}` : `${ctx.url}/`;
   // Lenient mode is for scoring a build that was never told the exact wording (the solo baseline):

@@ -100,6 +100,21 @@ Each ticket goes through the same six stages as a new product, scaled down to th
 
 Every scenario ever written stays in use until its requirement changes, so the checks add up: the tenth ticket has to keep the first nine working.
 
+### Widgets: building for a host app
+
+The factory can ship the app as a widget for another app to show, which is how [loompa](https://github.com/bagels-io/loompa) uses it: loompa watches how someone works and proposes an app, the person approves it, and softFac builds it for loompa's Apps section. The hand-off is in [`docs/loompa.md`](docs/loompa.md).
+
+```
+bin/factory new --from prd.md --widget             # one work item, by hand
+bin/factory worker --url https://<host>            # keep taking the host's approved ideas
+```
+
+- **One file.** The built app is packed into a single HTML file with everything inline (`runs/<id>/widget/widget.html`), plus a manifest, a preview picture and the evidence page.
+- **Locked down by the browser.** It runs in an iframe sandbox that allows scripts and forms only, under a content security policy that lets nothing load from anywhere. Network calls, `eval`, storage and popups are refused by the browser, and a script scan of the source says whether the code even tries.
+- **Tested as shipped.** In widget mode the testers do not see the dev build: every check runs against the packed file, served with the same sandbox header the host uses, in a window the size of the widget (400 × 640 by default). What passes is the thing that ships.
+- **Strict when nobody is watching.** The worker accepts proposals automatically, so the ship gate is automatic too: a failing check, an unmet must requirement or an unfixed blocking review finding holds the build, and the host is told why.
+- **Live stages.** While it works, the worker posts the six stages and the check counts to the host, so the host can show the real state of the build.
+
 ### Evidence pages
 
 Every build and every ticket leaves one self-contained HTML page (`evidence.html`) for someone who was not there: what was asked, what you decided, what changed, and for every check its steps, its verdict, who decided it, the quoted proof and the page as the script recorded it. For a ticket it also shows each new check before and after the change, and every earlier check run again. The page is generated from the run's files; no agent writes it.
@@ -220,6 +235,7 @@ runs/<id>/
   rounds/<n>/results/       per scenario and attempt: page.txt, snapshot.yml, screenshot.png, console.txt, verdict.yaml
   review/                   review: the code as read, the findings, the fix and its re-test, your decision
   final/                    done: the version in use now
+  widget/                   widget runs: widget.html (the one file that ships), manifest.json, preview.png, evidence.html
   versions/v1, v2, ...      every shipped version
   tickets/T001/             one ticket: the request, your answers, the change, its rounds and its evidence page
   transcripts/              everything every agent did
