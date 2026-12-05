@@ -126,6 +126,11 @@ function planView(p: any, approvedBy: string | null) {
   if (!p) return null;
   return { deliverable: p.deliverable, screens: p.screens ?? [], rules: p.rules ?? [], risks: p.risks ?? [], approvedBy };
 }
+function widgetView(run: ReturnType<typeof runPaths>) {
+  const m = safeJson(path.join(run.dir, "widget", "manifest.json"));
+  if (!m) return null;
+  return { name: m.name, file: rel(run, path.join(run.dir, "widget", "widget.html")), preview: m.preview ? rel(run, path.join(run.dir, "widget", "preview.png")) : null, kb: Math.round(m.bytes / 1024), embed: m.embed, acceptance: m.acceptance, scan: m.scan?.forbidden_uses_found ?? 0 };
+}
 function reviewView(r: any) {
   if (!r) return null;
   return { summary: r.review_summary, findings: r.findings ?? [], fix: r.fix ?? null, decision: r.decision, by: r.by, reason: r.reason ?? null };
@@ -361,6 +366,7 @@ export function collect(id: string) {
       checks: shippedMain ? { passed: shippedMain.passed, total: shippedMain.total } : null,
       plan: planView(safeJson(path.join(run.dir, "plan", "plan.json")), state.plan_approved ?? null),
       review: reviewView(mainReview),
+      widget: widgetView(run),
       decisions: answers,
       change: null,
       rounds: mainRounds,

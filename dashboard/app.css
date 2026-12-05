@@ -178,3 +178,8 @@ details.group .table th:last-child, details.group .table td:last-child { padding
 
 /* ---- Review on a work item ---- */
 .review-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+
+/* ---- Widget on a work item ---- */
+.widget-out { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.widget-out img { display: block; height: auto; }
+.widget-out dl { flex: 1 1 320px; }

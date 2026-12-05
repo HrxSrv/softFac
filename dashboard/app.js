@@ -178,6 +178,12 @@
           return "<tr><td>" + badge(f.id + " " + (f.severity === "blocking" ? "Blocking" : "Advice"), f.severity === "blocking" ? "red" : "gray") + '</td><td class="mono text-label-13">' + esc(f.file + (f.line ? ":" + f.line : "")) + "</td><td>" + esc(f.problem) + "</td><td>" + esc(f.fix) + "</td></tr>";
         }).join("") + "</tbody></table></div>" : ""));
     }
+    if (w.widget) {
+      var wd = w.widget;
+      html += section("Widget", "The one file that ships: " + wd.kb + " KB, everything inline. Tested as shipped, in a " + wd.embed.width + " × " + wd.embed.height + " window, under the sandbox the host uses.",
+        '<div class="widget-out">' + (wd.preview ? '<img class="material-base" src="' + wd.preview + '" alt="The widget at its size" width="' + Math.round(wd.embed.width / 2) + '">' : "") +
+        '<dl class="material-base desc"><div><dt class="text-copy-14">Sandbox</dt><dd class="text-copy-14 mono">' + esc(wd.embed.sandbox) + '</dd></div><div><dt class="text-copy-14">Content security policy</dt><dd class="text-copy-14 mono">' + esc(wd.embed.csp) + '</dd></div><div><dt class="text-copy-14">Acceptance checks from the request</dt><dd class="text-copy-14">' + wd.acceptance.passed + " of " + wd.acceptance.total + ' give the same result</dd></div><div><dt class="text-copy-14">Forbidden uses found in the source</dt><dd class="text-copy-14">' + wd.scan + '</dd></div><div><dt class="text-copy-14">File</dt><dd class="text-copy-14"><a class="link" href="' + wd.file + '" target="_blank" rel="noopener">Open widget.html</a></dd></div></dl></div>');
+    }
     if (w.checks && w.checks.newTotal != null)
       html += section("Checks", "A change ships only if its own checks pass and every earlier check still passes.", '<div class="material-base numbers">' +
         number("New Checks Passing", w.checks.newPassed, w.checks.newTotal, w.checks.failedBefore + " failed before the change, as they should") +
