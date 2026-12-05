@@ -74,17 +74,18 @@ Once, at the end. Either the widget:
                 "review": { "decision": "ship", "blocking": 0, "advice": 1, "fix_kept": null },
                 "scan": { "forbidden_uses_found": 0, "items": [] } },
   "widget_html": "<!doctype html>...",
-  "evidence_html": "<!doctype html>...",
   "preview_png_base64": "iVBORw0..." }
 ```
 
 or an honest failure, which the Factory panel should show as it is:
 
 ```json
-{ "ok": false, "reason": "held at review: automatic gate: 2 check(s) fail", "evidence_html": "..." }
+{ "ok": false, "reason": "held at review: automatic gate: 2 check(s) fail" }
 ```
 
-Store `widget_html`, the manifest and `evidence_html` with the idea. `evidence_html` is one self-contained page: every check, its screenshot and what the tester saw. Link it from the app's card ("How we know it works").
+### 3b. `POST /api/factory/jobs/<id>/evidence`
+
+Right after the result, with the evidence page as the body (`content-type: text/html`). It is one self-contained page: every check, its screenshot and what the tester saw, a few megabytes. It is sent on its own so a host that cannot take a body that large still gets the widget. Link it from the app's card ("How it was checked").
 
 ### 4. Showing the widget
 

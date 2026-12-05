@@ -118,19 +118,28 @@ export async function runWorker(opt: { url: string; token?: string; once?: boole
     } catch {}
     if (state.done && exists(path.join(dir, "manifest.json"))) {
       const preview = path.join(dir, "preview.png");
-      await post(`${jobPath}/result`, {
+      const ok = await post(`${jobPath}/result`, {
         ok: true,
         manifest: readJson(path.join(dir, "manifest.json")),
         widget_html: read(path.join(dir, "widget.html")),
-        evidence_html: evidence,
         preview_png_base64: exists(preview) ? fs.readFileSync(preview).toString("base64") : null,
         stages: status?.stages ?? null,
       });
-      log(`  Handed the widget for "${job.name}" back to the host.`);
+      log(ok ? `  Handed the widget for "${job.name}" back to the host.` : `  The host did not accept the widget for "${job.name}". It is in ${path.relative(process.cwd(), dir)}.`);
     } else {
       const reason = error || (state.stage === "held" ? `held at review: ${state.held}` : "the factory did not finish");
-      await post(`${jobPath}/result`, { ok: false, reason, evidence_html: evidence, stages: status?.stages ?? null });
+      await post(`${jobPath}/result`, { ok: false, reason, stages: status?.stages ?? null });
       log(`  Told the host that "${job.name}" was not published: ${reason}`);
+    }
+    // The evidence page goes on its own: it holds every check's screenshot, so it is a few megabytes,
+    // and a host that cannot take it should still get the widget.
+    if (evidence) {
+      try {
+        const r = await fetch(`${base}${jobPath}/evidence`, { method: "POST", headers: { ...headers, "content-type": "text/html; charset=utf-8" }, body: evidence });
+        if (!r.ok) log(`  (the host answered ${r.status} to the evidence page, ${Math.round(evidence.length / 1e6)} MB)`);
+      } catch (e: any) {
+        log(`  (could not send the evidence page: ${e.message})`);
+      }
     }
     if (opt.once) return;
   }

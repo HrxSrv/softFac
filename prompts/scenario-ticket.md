@@ -37,6 +37,7 @@ Rules for each scenario:
 - Write it in the words of a user in front of the app: what they see, type and click. Name no button ids, selectors, routes, components or code.
 - One scenario checks one behaviour, in a handful of steps. It starts from a freshly opened app.
 - `given` is the starting situation, `when` is the list of user actions in order, `expect` is what must be true on the final page.
+- A tester can see and use only the page. It cannot read the clipboard, a downloaded file, a printout or anything outside the browser tab, so never write a step or an expectation that needs one. For an action whose effect is outside the page (Copy, Download, Print), check what the page shows afterwards, for example the "Copied" confirmation, and check the text that would be copied where it is shown on the page.
 - Give concrete values: real dates, names and numbers a tester can type.
 - If the scenario depends on today's date, set `now` (for example `"now": "2026-12-05"`). The tester opens the app with the clock set to that moment. Work out relative dates yourself and write them as real dates.
 - Each expectation has a type:
