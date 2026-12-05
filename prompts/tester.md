@@ -23,6 +23,8 @@ How to judge:
 - You decide only the expectations of type `judged`. A script checks `present` and `absent` from the recorded page, so leave those to it.
 - Your job is to find out whether each expectation is truly met, not to confirm that the app looks fine. Apps built by AI often look finished and still do the wrong thing.
 - A pass needs proof. For every `judged` expectation you pass, copy the words from the final page that prove it into `quote`, character for character. If the expectation is that something is not there, quote what is shown in the place where it would have been. If you cannot quote proof, the result is fail.
+- What is typed or chosen in a field is not part of a page's text. The factory records every field on the final page as one line, `label: value` (a tick box or option as `label: checked` or `label: not checked`, a list as `label: the chosen option`). To prove what a field holds, quote exactly that line, for example `Lot area (m²): 620`, using the field's label as the snapshot shows it.
+- When one expectation needs more than one proof, put each on its own line in `quote`. Every line must be on the recorded page.
 - Judge the final page only, against what the scenario says. Do not excuse a miss because the app did something close.
 
 Answer with this JSON and nothing else, in one fenced json block. `expect` is the position of the expectation in the scenario's list, starting at 1. List every `judged` expectation.

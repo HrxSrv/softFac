@@ -26,6 +26,22 @@ export type Attempt = {
 export type ScenarioResult = { id: string; requirement: string; title: string; kind: string; verdict: "pass" | "fail" | "invalid"; flaky: boolean; attempts: Attempt[] };
 export type TestCtx = { tag: string; url: string; outDir: string; transcripts: string; spec: Spec; lenient?: boolean };
 
+/** A quote may give several proofs, one per line. Every one of them must be on the recorded page. */
+const quoteParts = (quote: string) => quote.split(/\n+/).map((q) => q.trim()).filter((q) => q.length >= 2);
+
+// What the script records as "the page": its visible text, then every form field as a line "label: value".
+// What is typed or chosen in a field is not part of a page's text, so without this a tester could not prove it.
+export const RECORD_PAGE = `() => {
+  const label = (el) => ((el.labels && el.labels[0] && el.labels[0].innerText) || el.getAttribute("aria-label") || el.placeholder || el.name || el.id || el.type || "field").replace(/\\s+/g, " ").trim();
+  const lines = [];
+  for (const el of document.querySelectorAll("input, select, textarea")) {
+    if (el.type === "hidden") continue;
+    const v = el.type === "checkbox" || el.type === "radio" ? (el.checked ? "checked" : "not checked") : el.tagName === "SELECT" ? (el.selectedOptions[0] ? el.selectedOptions[0].text : "") : el.value;
+    lines.push(label(el) + ": " + v);
+  }
+  return document.body.innerText + (lines.length ? "\\n\\n[fields]\\n" + lines.join("\\n") : "");
+}`;
+
 async function runAttempt(ctx: TestCtx, s: Scenario, n: number): Promise<Attempt> {
   const dir = path.join(ctx.outDir, s.id, `attempt-${n}`);
   fs.rmSync(dir, { recursive: true, force: true });
@@ -76,7 +92,7 @@ async function runAttempt(ctx: TestCtx, s: Scenario, n: number): Promise<Attempt
   const pw = (args: string[]) => sh(path.join(ROOT, "bin", "pw"), args, dir, { env: { SOFTFAC_ROOT: ROOT, PW_SESSION: session }, timeoutMs: 60_000 });
   let page: string | null = null;
   const raw = path.join(dir, "page.json");
-  await pw(["eval", "() => document.body.innerText", `--filename=${raw}`]);
+  await pw(["eval", RECORD_PAGE, `--filename=${raw}`]);
   if (fs.existsSync(raw)) {
     try {
       page = JSON.parse(read(raw));
@@ -127,7 +143,7 @@ async function runAttempt(ctx: TestCtx, s: Scenario, n: number): Promise<Attempt
         c.note = String(j.note ?? "").trim();
         if (j.result !== "pass") c.result = "fail";
         // Evidence audit: a pass counts only if the quoted proof really is on the recorded page.
-        else if (c.quote.length >= 2 && proof.includes(norm(c.quote))) c.result = "pass";
+        else if (quoteParts(c.quote).length && quoteParts(c.quote).every((q) => proof.includes(norm(q)))) c.result = "pass";
         else {
           c.result = "invalid";
           c.note = `passed by the tester, but the quoted proof is not on the recorded page. ${c.note}`;
