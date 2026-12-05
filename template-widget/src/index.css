@@ -1,20 +1,28 @@
-/* Widget design kit. Tokens match the host app (shadcn/ui neutral, light). Use these classes; keep the tokens. */
+/* Widget design kit. Tokens match the host app's palette and type. Use these classes; keep the tokens. */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --border: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  /* The host's palette: Vanilla Cream page, Dark Chocolate text, Wonka Purple for actions, Soft Lavender for
+     highlights, Midnight Plum for dark surfaces, Golden Ticket for rare moments only. */
+  --background: #faf7ef;
+  --foreground: #302326;
+  --card: #fffdf8;
+  --muted: #f1eaf1;
+  --muted-foreground: #6e5d6b;
+  --border: #e6dbe3;
+  --input: #dccfdb;
+  --ring: #652c90;
+  --primary: #652c90;
+  --primary-foreground: #faf7ef;
+  --lavender: #e9ddf5;
+  --plum: #261433;
+  --gold: #e9bc62;
   --success: oklch(0.527 0.154 150.069);
   --success-bg: oklch(0.96 0.04 150);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-bg: oklch(0.96 0.03 27);
   --warning: oklch(0.555 0.163 48.998);
   --warning-bg: oklch(0.97 0.04 85);
-  --radius: 0.625rem;
+  --radius: 0.75rem;
+  --font-heading: "Fraunces", ui-serif, "New York", Georgia, "Times New Roman", serif;
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 14px;
   line-height: 1.45;
@@ -27,9 +35,10 @@ html, body { margin: 0; }
 body { padding: 16px; }
 main { display: grid; gap: 14px; max-width: 480px; margin: 0 auto; }
 
-.w-title { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+/* The app's name is the one heading in the host's serif; everything else stays in the sans. */
+.w-title { margin: 0; font-family: var(--font-heading); font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
 .w-sub { margin: 2px 0 0; color: var(--muted-foreground); font-size: 13px; }
-.w-card { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); }
+.w-card { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
 .w-card > h2, .w-heading { margin: 0; font-size: 13px; font-weight: 600; }
 
 .w-field { display: grid; gap: 6px; min-width: 0; }
@@ -38,7 +47,7 @@ main { display: grid; gap: 14px; max-width: 480px; margin: 0 auto; }
 .w-hint { color: var(--muted-foreground); font-size: 12px; }
 .w-input, .w-select, .w-textarea {
   width: 100%; min-height: 34px; padding: 6px 10px; font: inherit; color: inherit;
-  background: var(--background); border: 1px solid var(--border); border-radius: calc(var(--radius) * 0.8);
+  background: var(--card); border: 1px solid var(--input); border-radius: calc(var(--radius) * 0.8);
 }
 .w-textarea, .w-output { min-height: 120px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
 .w-output { width: 100%; padding: 10px; background: var(--muted); border: 1px solid var(--border); border-radius: calc(var(--radius) * 0.8); }
@@ -53,7 +62,7 @@ fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; min-width:
   font: inherit; font-weight: 500; color: var(--primary-foreground); background: var(--primary);
   border: 1px solid var(--primary); border-radius: calc(var(--radius) * 0.8); cursor: pointer;
 }
-.w-button.secondary { color: var(--foreground); background: var(--background); border-color: var(--border); }
+.w-button.secondary { color: var(--plum); background: var(--lavender); border-color: var(--lavender); }
 .w-button:disabled { opacity: 0.5; cursor: not-allowed; }
 .w-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
@@ -62,7 +71,7 @@ fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; min-width:
 .w-row:first-child { border-top: 0; padding-top: 0; }
 .w-row:last-child { padding-bottom: 0; }
 .w-row .w-detail { color: var(--muted-foreground); font-size: 12px; }
-.w-badge { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 9999px; font-size: 12px; font-weight: 500; background: var(--muted); color: var(--muted-foreground); }
+.w-badge { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 9999px; font-size: 12px; font-weight: 500; background: var(--lavender); color: var(--plum); }
 .w-badge.ok { background: var(--success-bg); color: var(--success); }
 .w-badge.bad { background: var(--destructive-bg); color: var(--destructive); }
 .w-badge.warn { background: var(--warning-bg); color: var(--warning); }
