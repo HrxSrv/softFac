@@ -59,7 +59,7 @@ const WIDGET_LIMITED = new Set(["gap-finder", "spec-writer", "spec-answers", "sc
 export function prompt(name: string, vars: Record<string, string | number> = {}): string {
   let t = read(path.join(ROOT, "prompts", `${name}.md`));
   const all: Record<string, string | number> = {
-    stack_rules: read(path.join(ROOT, "prompts", stack === "static" ? "_stack-rules-static.md" : "_stack-rules.md")) + (widget ? read(path.join(ROOT, "prompts", "_stack-rules-widget.md")) : ""),
+    stack_rules: read(path.join(ROOT, "prompts", stack === "static" ? "_stack-rules-static.md" : "_stack-rules.md")) + (widget ? read(path.join(ROOT, "prompts", cfg.widget?.lockdown === false ? "_stack-rules-widget-open.md" : "_stack-rules-widget.md")) : ""),
     widget_width: cfg.widget?.size?.width ?? 400,
     widget_height: cfg.widget?.size?.height ?? 640,
     pw_help: read(path.join(ROOT, "prompts", "_pw-help.md")),
@@ -67,7 +67,7 @@ export function prompt(name: string, vars: Record<string, string | number> = {})
   };
   // The agents that decide what to build must know what a widget cannot do, or they promise it (saved data, lookups).
   if (widget && WIDGET_LIMITED.has(name)) {
-    const limits = read(path.join(ROOT, "prompts", "_limits-widget.md")).trim();
+    const limits = read(path.join(ROOT, "prompts", cfg.widget?.lockdown === false ? "_limits-widget-open.md" : "_limits-widget.md")).trim();
     t = /\nAnswer with /.test(t) ? t.replace(/\nAnswer with /, `\n${limits}\n\nAnswer with `) : `${t}\n\n${limits}\n`;
   }
   for (let pass = 0; pass < 2; pass++)

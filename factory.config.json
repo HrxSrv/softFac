@@ -30,6 +30,7 @@
     "review_read_code": 15
   },
   "widget": {
+    "lockdown": false,
     "size": {
       "width": 400,
       "height": 640

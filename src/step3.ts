@@ -6,7 +6,7 @@ import { runAgent } from "./agent.ts";
 import type { AgentResult } from "./agent.ts";
 import { buildApp, freePort, installDeps, serve, sh } from "./app.ts";
 import { ROOT, cfg, copyDir, exists, getStack, isWidget, loadState, log, prompt, read, readJson, saveState, templateDir, toYaml, write, writeJson, writeYaml } from "./util.ts";
-import { keepWidget, packWidget, serveWidget } from "./widget.ts";
+import { keepWidget, locked, packWidget, serveWidget } from "./widget.ts";
 import type { Run } from "./util.ts";
 import type { Spec } from "./step1.ts";
 import type { Loaded, Scenario } from "./step2.ts";
@@ -22,7 +22,10 @@ export const BUILDER_ALLOWED = ["Bash", "Read", "Edit", "Write", "Glob", "Grep"]
 export async function newWorkspace(dir: string, assets?: string) {
   fs.rmSync(dir, { recursive: true, force: true });
   copyDir(templateDir(), dir);
-  if (isWidget() && getStack() === "vite") copyDir(path.join(ROOT, "template-widget"), dir); // the widget design kit
+  if (isWidget() && getStack() === "vite") {
+    copyDir(path.join(ROOT, "template-widget"), dir); // the widget design kit, and the saved-data helper
+    if (locked()) fs.rmSync(path.join(dir, "src", "store.ts"), { force: true }); // a locked widget cannot save anything
+  }
   if (assets && exists(assets)) copyDir(assets, dir);
   const pkg = readJson(path.join(dir, "package.json"));
   if (!Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).length) return;

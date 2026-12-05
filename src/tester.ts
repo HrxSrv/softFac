@@ -32,7 +32,9 @@ async function runAttempt(ctx: TestCtx, s: Scenario, n: number): Promise<Attempt
   fs.mkdirSync(dir, { recursive: true });
   if (isWidget()) setViewport(dir); // the tester's browser opens at the size the widget is used at
   const session = `t-${ctx.tag}-${s.id}-${n}`.replace(/[^A-Za-z0-9-]/g, "-");
-  const url = s.now ? `${ctx.url}/?now=${encodeURIComponent(s.now)}` : `${ctx.url}/`;
+  // A widget's tester gets its own address, and with it its own saved data.
+  const base = isWidget() ? `${ctx.url}/t/${session}` : ctx.url;
+  const url = s.now ? `${base}/?now=${encodeURIComponent(s.now)}` : `${base}/`;
   // Lenient mode is for scoring a build that was never told the exact wording (the solo baseline):
   // an exact-text check becomes "this, or wording with the same meaning".
   const expect = s.expect.map((e) =>

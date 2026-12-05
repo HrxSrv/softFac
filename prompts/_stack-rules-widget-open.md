@@ -1,0 +1,10 @@
+
+This app ships as a widget: one self-contained file shown in a small panel inside another app. These rules come on top of the ones above, and win where they differ:
+- Size: design for a panel {{widget_width}} px wide and about {{widget_height}} px tall. It must work from 320 px to 480 px wide with no sideways scrolling. One column. The page may grow downward; the host fits the panel to the content.
+- No page chrome: no site header, navigation, footer or marketing text. Start with the app's name as a small heading (`w-title`) and one line saying what it does (`w-sub`), then the working parts.
+- Saved data: to keep something after the app is closed (settings, an edited table, a short history), use `load(key, fallback)` and `save(key, value)` from `src/store.ts`. They keep JSON in the host's database for this app and this user. Do not use localStorage, sessionStorage, cookies or IndexedDB. Load when the app opens, show the app with the fallback values until the saved ones arrive, and save after each change. Keep only what a requirement asks to be kept, and keep nothing else between openings.
+- No other network requests, no outside scripts, styles, fonts or images (use inline SVG or CSS), no alert, confirm or prompt, no new windows, no links that leave the app.
+- One bundle: no lazy loading, no dynamic `import()`, no web workers, no image or font files.
+- A Copy button puts the text in a textarea, selects it and calls `document.execCommand("copy")`; show "Copied" when it worked, and if it did not, leave the text selected and show "Press ⌘C to copy".
+- Look: `src/index.css` is a small design kit matched to the host app. Use its classes (`w-card`, `w-field`, `w-label`, `w-input`, `w-select`, `w-textarea`, `w-choice`, `w-button`, `w-actions`, `w-grid`, `w-row`, `w-badge ok|bad|warn`, `w-note`, `w-output`, `w-table`) and keep its tokens. Add CSS only for what the kit lacks; no CSS framework, no other colours or fonts.
+- Put the answer the user came for where it is seen without hunting: one `w-row` per rule or result, what was checked on the left and a `w-badge` verdict on the right.

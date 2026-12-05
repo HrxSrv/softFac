@@ -4,8 +4,8 @@
 
 ```
 loompa                               softFac                                   loompa
-screenshots → notes → idea + PRD     Intake → Triage → Planning →              Apps: the widget in a
-              person clicks Approve  Building → Review → Done                  sandboxed iframe
+screenshots → notes → idea + PRD     Intake → Triage → Planning →              Apps: the widget in an
+              person clicks Approve  Building → Review → Done                  iframe
                         │                     ▲        │                             ▲
                         └── GET  /api/factory/next ────┘                             │
                             POST /api/factory/jobs/<id>/status   (each stage, live)  │
@@ -20,7 +20,7 @@ bin/factory worker --url https://<loompa host> --token <FACTORY_TOKEN>
 
 ## What loompa needs to add
 
-Three routes, all checking `Authorization: Bearer <FACTORY_TOKEN>`, and one page change.
+Three routes for the factory, all checking `Authorization: Bearer <FACTORY_TOKEN>`, one route that serves a widget, and one that keeps an app's saved data.
 
 ### 1. `GET /api/factory/next`
 
@@ -66,8 +66,8 @@ Once, at the end. Either the widget:
 { "ok": true,
   "manifest": { "id": "loompa-12", "name": "Permit checker", "description": "...", "version": 1,
                 "bytes": 231004,
-                "embed": { "sandbox": "allow-scripts allow-forms", "csp": "default-src 'none'; ...",
-                           "width": 400, "height": 640, "min_width": 320, "reports_height": true },
+                "embed": { "locked": false, "width": 400, "height": 640, "min_width": 320, "reports_height": true },
+                "uses_saved_data": true,
                 "checks": { "total": 47, "passed": 47 },
                 "acceptance": { "total": 3, "passed": 3 },
                 "requirements": [{ "id": "R1", "priority": "must", "statement": "..." }],
@@ -88,19 +88,15 @@ Store `widget_html`, the manifest and `evidence_html` with the idea. `evidence_h
 
 ### 4. Showing the widget
 
-Serve the stored HTML from its own route with the lock-down header, and frame it:
+Serve the stored HTML at `/api/apps/<id>/widget` and frame that address. Use this exact shape of address, and do not use `srcdoc`: the widget reaches its saved data at `data/<key>` next to its own address.
 
 ```ts
 // GET /api/apps/<id>/widget
-return new Response(widgetHtml, { headers: {
-  "content-type": "text/html; charset=utf-8",
-  "content-security-policy": `sandbox ${manifest.embed.sandbox}; ${manifest.embed.csp}`,
-} });
+return new Response(widgetHtml, { headers: { "content-type": "text/html; charset=utf-8" } });
 ```
 
 ```html
-<iframe src="/api/apps/12/widget" title="Permit checker" sandbox="allow-scripts allow-forms"
-        style="width:100%; max-width:480px; height:640px; border:0"></iframe>
+<iframe src="/api/apps/12/widget" title="Permit checker" style="width:100%; max-width:480px; height:640px; border:0"></iframe>
 ```
 
 The widget tells its frame how tall its content is, so the card can fit it:
@@ -112,15 +108,75 @@ addEventListener("message", (e) => {
 });
 ```
 
-Never add `allow-same-origin` to the sandbox: without it the generated code has no cookies, no storage and no way to call loompa's own routes as the signed-in user.
+### 5. Saved data for apps
+
+An app that has to remember something (an edited rules table, a history) keeps it in loompa's database, one row per app, user and key. The widget calls these with the signed-in user's session:
+
+| Call | Body | Answer |
+|---|---|---|
+| `GET /api/apps/<id>/data/<key>` | | `200 { "value": ... }`, or `404` when nothing is saved |
+| `PUT /api/apps/<id>/data/<key>` | `{ "value": ... }` (any JSON) | `200 {}` |
+| `DELETE /api/apps/<id>/data/<key>` | | `200 {}` |
+
+`manifest.uses_saved_data` says whether this widget calls them.
+
+### Tables
+
+One way to store all of the above (SQLite):
+
+```sql
+-- One build per approved idea. Its id is the job id the factory uses.
+CREATE TABLE builds (
+  id INTEGER PRIMARY KEY,
+  idea_id INTEGER NOT NULL REFERENCES ideas(id),
+  user_email TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'queued',      -- queued | building | done | failed
+  stages TEXT NOT NULL DEFAULT '[]',          -- the latest status post, as JSON
+  checks TEXT NOT NULL DEFAULT 'null',
+  reason TEXT NOT NULL DEFAULT '',            -- why it was not published
+  manifest TEXT NOT NULL DEFAULT '',
+  widget_html TEXT NOT NULL DEFAULT '',
+  evidence_html TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+-- What each app has saved for each user.
+CREATE TABLE app_data (
+  build_id INTEGER NOT NULL REFERENCES builds(id),
+  user_email TEXT NOT NULL,
+  key TEXT NOT NULL,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (build_id, user_email, key)
+);
+```
+
+Approving an idea inserts a `queued` build; `/api/factory/next` hands out the oldest one; the Apps section lists builds that are `done`.
+
+## Running the factory in the cloud
+
+The worker runs on any machine that has:
+
+- Node 24 or newer, git, and Google Chrome (or `npx playwright-cli install-browser`);
+- a coding agent's command line, signed in: [Claude Code](https://claude.com/claude-code) (an account sign-in or an API key), or Antigravity (`agy`), set per stage in `factory.config.json`.
+
+```sh
+git clone https://github.com/HrxSrv/softFac && cd softFac && npm install
+bin/factory worker --url https://<loompa host> --token <FACTORY_TOKEN>
+# to keep it running: pm2 start "bin/factory worker --url ... --token ..." --name softfac-worker
+```
+
+On a small machine, lower `"testers"` in `factory.config.json` (each tester is one headless browser; the default is 4) and `"minScenariosPerRequirement"` (default 4) to trade checks for speed. A build of a small app took 8 to 15 minutes on a laptop with 4 testers.
+
+It makes no difference to loompa where the worker runs: a laptop today, a server tomorrow. The apps, their saved data and the evidence live in loompa's database either way. The worker's own `runs/` folder keeps the full record of each build (every agent's transcript, every screenshot).
 
 ## What the widget is
 
-- **One HTML file**, everything inline (about 200 to 300 KB): no other files to host.
-- **Locked down twice**: the sandbox (scripts and forms only) and a content security policy that lets nothing load from anywhere. A network call, `eval`, storage or a popup is refused by the browser, not by a promise.
-- **Tested as shipped**: the factory's testers run every check against this exact file, served with the same header, in a 400 × 640 window. The app is never tested in one form and shipped in another.
+- **One HTML file**, everything inline (about 200 to 300 KB): nothing else to host.
+- **Tested as shipped**: the factory's testers run every check against this exact file, in a 400 × 640 window, each tester with its own empty saved data. The app is never tested in one form and shipped in another.
 - **Looks at home**: built on a small design kit that uses loompa's own colour tokens and radius (`template-widget/src/index.css`).
 - **Fits 320 to 480 px wide**, one column, grows downward.
+- **Not sandboxed in this setting.** `"lockdown": false` in `factory.config.json` is the hackathon setting: the widget runs same-origin so it can save data, and nothing stops its code from calling loompa's other routes as the signed-in user. With `"lockdown": true` the factory ships and tests a sandboxed widget instead (scripts and forms only, a content security policy that lets nothing load, no saved data): `manifest.embed` then carries the `sandbox` and `csp` values to serve it with.
 
 ## What the PRD should contain
 
@@ -129,7 +185,7 @@ The factory keeps the PRD word for word and every agent reads it, so exact numbe
 - **The rules, with numbers**, and which side of a limit counts ("a value exactly at a limit passes").
 - **Exact wording** of anything the app must show or write (a letter template, item wording), in quotes or a code block.
 - **Acceptance checks: concrete inputs and the expected result**, taken from what the person actually did. Each becomes a check the widget must pass, reported separately as "acceptance: 3 of 3". Hold one case back if you want to try the widget on something the factory never saw.
-- **Only what a browser-only app can do**: no logins, no calls to other systems. The person types the inputs in.
+- **Only what a small app can do**: no logins, no calls to other systems. The person types the inputs in. It can remember things (say what must be kept).
 
 ## Who decides what
 

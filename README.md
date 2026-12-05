@@ -110,8 +110,9 @@ bin/factory worker --url https://<host>            # keep taking the host's appr
 ```
 
 - **One file.** The built app is packed into a single HTML file with everything inline (`runs/<id>/widget/widget.html`), plus a manifest, a preview picture and the evidence page.
-- **Locked down by the browser.** It runs in an iframe sandbox that allows scripts and forms only, under a content security policy that lets nothing load from anywhere. Network calls, `eval`, storage and popups are refused by the browser, and a script scan of the source says whether the code even tries.
-- **Tested as shipped.** In widget mode the testers do not see the dev build: every check runs against the packed file, served with the same sandbox header the host uses, in a window the size of the widget (400 × 640 by default). What passes is the thing that ships.
+- **Tested as shipped.** In widget mode the testers do not see the dev build: every check runs against the packed file, served the way the host serves it, in a window the size of the widget (400 × 640 by default). What passes is the thing that ships.
+- **Saved data.** A widget that must remember something keeps it in the host's database through a three-line helper (`load`, `save`). Each tester gets its own empty store, so a check that edits a setting, reopens the app and expects it to still be there is a real test, and no tester sees another's data.
+- **Two settings** (`"widget": { "lockdown": ... }` in `factory.config.json`). `false`, the setting in this repository, was chosen for the hackathon: no sandbox, saved data allowed, and nothing stops the generated code from calling the host as the signed-in user. `true` ships and tests a sandboxed widget instead: scripts and forms only, under a content security policy that lets nothing load from anywhere, with no saved data; a script scan of the source says whether the code even tries.
 - **Strict when nobody is watching.** The worker accepts proposals automatically, so the ship gate is automatic too: a failing check, an unmet must requirement or an unfixed blocking review finding holds the build, and the host is told why.
 - **Live stages.** While it works, the worker posts the six stages and the check counts to the host, so the host can show the real state of the build.
 
