@@ -54,6 +54,7 @@ export const readJson = (p: string) => JSON.parse(read(p));
 export const writeJson = (p: string, o: unknown) => write(p, JSON.stringify(o, null, 2));
 export const log = (msg = "") => console.log(msg);
 
+const WIDGET_LIMITED = new Set(["gap-finder", "spec-writer", "spec-answers", "scenario-writer", "ticket-analyst", "ticket-answers", "scenario-ticket"]);
 /** Fill a prompt template from prompts/<name>.md. `{{stack_rules}}` and `{{pw_help}}` are shared blocks. */
 export function prompt(name: string, vars: Record<string, string | number> = {}): string {
   let t = read(path.join(ROOT, "prompts", `${name}.md`));
@@ -64,6 +65,11 @@ export function prompt(name: string, vars: Record<string, string | number> = {})
     pw_help: read(path.join(ROOT, "prompts", "_pw-help.md")),
     ...vars,
   };
+  // The agents that decide what to build must know what a widget cannot do, or they promise it (saved data, lookups).
+  if (widget && WIDGET_LIMITED.has(name)) {
+    const limits = read(path.join(ROOT, "prompts", "_limits-widget.md")).trim();
+    t = /\nAnswer with /.test(t) ? t.replace(/\nAnswer with /, `\n${limits}\n\nAnswer with `) : `${t}\n\n${limits}\n`;
+  }
   for (let pass = 0; pass < 2; pass++)
     for (const [k, v] of Object.entries(all)) t = t.replaceAll(`{{${k}}}`, String(v));
   return t;
