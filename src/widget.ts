@@ -22,8 +22,10 @@ export const locked = (): boolean => cfg.widget?.lockdown !== false;
 const OPEN_SANDBOX = "allow-scripts allow-forms allow-same-origin";
 
 const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf" };
-// Tells the host how tall the content is, so the iframe can fit it. Added by the packer, not by the builder.
-const HEIGHT_REPORTER = `<script>(function(){var last=0;function tell(){var h=Math.ceil(document.documentElement.scrollHeight);if(h===last)return;last=h;try{parent.postMessage({source:"softfac-widget",type:"height",height:h},"*")}catch(e){}}try{new ResizeObserver(tell).observe(document.documentElement)}catch(e){}addEventListener("load",tell);tell()})();</script>`;
+// Tells the host how tall the content is, so the iframe can fit it: on every change of size, a few times in the
+// first seconds (the host's listener may not be there yet), and whenever the host asks
+// ({source: "softfac-host", type: "height?"}). Added by the packer, not by the builder.
+const HEIGHT_REPORTER = `<script>(function(){var last=0;function tell(force){var h=Math.ceil(document.documentElement.scrollHeight);if(h===last&&!force)return;last=h;try{parent.postMessage({source:"softfac-widget",type:"height",height:h},"*")}catch(e){}}try{new ResizeObserver(function(){tell()}).observe(document.documentElement)}catch(e){}addEventListener("load",function(){tell(true)});addEventListener("message",function(e){if(e.data&&e.data.source==="softfac-host"&&e.data.type==="height?")tell(true)});var n=0,t=setInterval(function(){tell(true);if(++n>=8)clearInterval(t)},600);tell(true)})();</script>`;
 
 /** Pack a built app into one HTML file: every local script, stylesheet and small asset inlined, plus the lock-down. */
 export function packWidget(appDir: string): { html: string; notes: string[] } {

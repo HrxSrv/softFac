@@ -100,7 +100,7 @@ return new Response(widgetHtml, { headers: { "content-type": "text/html; charset
 <iframe src="/api/apps/12/widget" title="Permit checker" style="width:100%; max-width:480px; height:640px; border:0"></iframe>
 ```
 
-The widget tells its frame how tall its content is, so the card can fit it:
+The widget tells its frame how tall its content is, so the card can fit it. It says so whenever its size changes, and answers `{ source: "softfac-host", type: "height?" }` posted to it:
 
 ```js
 addEventListener("message", (e) => {
